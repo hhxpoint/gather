@@ -749,6 +749,15 @@ https://hhxpoint.github.io/gather/
 
 仓库已公开。请优先通过 GitHub Security Advisories 私下报告，不要在公开 Issue 中披露可利用细节；如果 Advisories 不可用，再开一个不含复现细节的 Issue 请维护者建立私下通道。安全修复会随版本说明公布影响范围，但不会公开用户文稿。
 
+<!-- project-chart:start -->
+
+## Commit History
+
+<a href="assets/commit-history.svg"><img src="assets/commit-history.svg" alt="Cumulative commit history of hhxpoint/gather" width="100%"></a>
+
+<sub>Cumulative commits · generated from git history on 2026-12-02</sub>
+<!-- project-chart:end -->
+
 ## License
 
 计划：**应用核心使用 AGPL-3.0-only**。根 `package.json` 已声明 `"license": "AGPL-3.0-only"`，仓库根目录已有 `LICENSE` 全文（GNU Affero General Public License v3）。插件 SDK/主题的 MIT 许可尚未落盘，因为对应包还不存在。
@@ -798,11 +807,3 @@ AGPL 的选择是为了让本地优先的桌面应用及其网络服务版本保
 
 Gather 0.1.0 已发布。这里记录的是第一个正式版本、可复查的工程证据，以及把它继续做成长期可信写作工具所需的门槛。
 
-<!-- project-chart:start -->
-
-## Commit History
-
-<a href="assets/commit-history.svg"><img src="assets/commit-history.svg" alt="Cumulative commit history of hhxpoint/gather" width="100%"></a>
-
-<sub>Cumulative commits · generated from git history on 2026-12-02</sub>
-<!-- project-chart:end -->
