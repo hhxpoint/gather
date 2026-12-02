@@ -797,3 +797,12 @@ AGPL 的选择是为了让本地优先的桌面应用及其网络服务版本保
 - [ADR 0013：应用图标、安装包与 Releases](docs/adr/0013-distribution-and-icons.md)
 
 Gather 0.1.0 已发布。这里记录的是第一个正式版本、可复查的工程证据，以及把它继续做成长期可信写作工具所需的门槛。
+
+<!-- project-chart:start -->
+
+## Commit History
+
+<a href="assets/commit-history.svg"><img src="assets/commit-history.svg" alt="Cumulative commit history of hhxpoint/gather" width="100%"></a>
+
+<sub>Cumulative commits · generated from git history on 2026-12-02</sub>
+<!-- project-chart:end -->
