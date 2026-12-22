@@ -8,6 +8,7 @@ import {
   forwardRef,
 } from 'react';
 import { getDocument, TextLayer, type PDFDocumentProxy } from 'pdfjs-dist';
+import { parsePaper, type ParsedPaper } from '@gather/paper-core';
 import type { PaperAnnotation, PaperDocumentInfo } from '../../shared/paper';
 import { ensurePdfWorker, releasePdfWorker } from './pdf-worker';
 import { flattenOutline, normalizeMeta } from './paper-meta';
@@ -33,6 +34,7 @@ export interface PaperViewProps {
   annotations: PaperAnnotation[];
   onAnnotationsChange: (next: PaperAnnotation[]) => void;
   onDocumentInfo: (info: PaperDocumentInfo) => void;
+  onParsed?: (parsed: ParsedPaper) => void;
   onError: (message: string) => void;
   onProgress?: (page: number, pages: number) => void;
   onZoomChange?: (zoom: number) => void;
@@ -55,6 +57,7 @@ const PaperView = forwardRef<PaperViewHandle, PaperViewProps>(function PaperView
   annotations,
   onAnnotationsChange,
   onDocumentInfo,
+  onParsed,
   onError,
   onProgress,
   onZoomChange,
@@ -135,6 +138,39 @@ const PaperView = forwardRef<PaperViewHandle, PaperViewProps>(function PaperView
         outline,
         decrypted: Boolean(password),
       });
+      // Structural parsing runs after first paint: extract text content page by
+      // page with idle yielding so a 50-page paper never blocks the UI.
+      void (async () => {
+        try {
+          const pages = [];
+          for (let pageNumber = 1; pageNumber <= loaded.numPages; pageNumber += 1) {
+            if (cancelled) return;
+            const page = await loaded.getPage(pageNumber);
+            const viewport = page.getViewport({ scale: 1 });
+            const content = await page.getTextContent();
+            pages.push({
+              index: pageNumber - 1,
+              width: viewport.width,
+              height: viewport.height,
+              items: content.items as never[],
+            });
+            if (pageNumber % 4 === 0) {
+              await new Promise<void>(resolve => {
+                if (typeof window.requestIdleCallback === 'function') {
+                  window.requestIdleCallback(() => resolve());
+                } else {
+                  setTimeout(resolve, 16);
+                }
+              });
+            }
+          }
+          if (cancelled) return;
+          const parsed = parsePaper(pages);
+          onParsed?.(parsed);
+        } catch (error) {
+          console.error('Gather paper structure parsing failed:', error);
+        }
+      })();
     }).catch((error: unknown) => {
       if (cancelled) return;
       const name = (error as { name?: string })?.name;

@@ -660,3 +660,12 @@ button:focus-visible { outline: 2px solid #9eb28e; outline-offset: 2px; }
 .paper-loading-card input { height: 32px; border: 1px solid #c9d4bf; border-radius: 6px; padding: 0 10px; font: inherit; font-size: 12px; }
 .paper-loading-card button { height: 30px; border: 1px solid #b3c6a4; border-radius: 6px; background: #e6eedc; color: #46613f; font-size: 12px; }
 .paper-loading-card button:hover { background: #dce7cf; }
+.paper-meta { border-bottom: 1px solid var(--rule); margin-bottom: 4px; padding-bottom: 12px; }
+.paper-meta-title { display: block; margin-bottom: 5px; color: #3e543a; font-family: Georgia, "Noto Serif CJK SC", "Songti SC", serif; font-size: 12.5px; font-weight: 600; line-height: 1.45; }
+.paper-meta-authors { display: block; color: #8a957f; font-size: 10px; line-height: 1.55; }
+.paper-reference-list { display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow: auto; }
+.paper-reference-entry { display: flex; align-items: baseline; gap: 5px; border: 0; border-radius: 5px; background: transparent; color: #66745f; padding: 3px 6px; text-align: left; }
+.paper-reference-entry:hover { background: #eef1e7; }
+.paper-reference-entry small { flex: 0 0 auto; color: #a0a995; font-family: var(--mono); font-size: 8.5px; }
+.paper-reference-entry span { overflow: hidden; font-size: 9.5px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.paper-reference-entry i { flex: 0 0 auto; padding: 1px 4px; border: 1px solid #d5ddcb; border-radius: 3px; color: #8a957f; font-size: 7.5px; font-style: normal; letter-spacing: .5px; }

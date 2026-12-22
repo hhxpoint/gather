@@ -32,6 +32,7 @@ import {
 import { ReadingView, type ReadingViewHandle } from './ReadingView';
 import PaperView, { type PaperViewHandle } from './PaperView';
 import { ANNOTATION_COLORS } from './paper-annotations';
+import type { ParsedPaper } from '@gather/paper-core';
 import { describeTextFormat } from '@gather/core/text-format';
 import { MarkdownEditor, countText, type MarkdownEditorHandle } from '@gather/editor';
 import { errorMessage } from '../../shared/errors';
@@ -170,6 +171,7 @@ export default function App() {
   const paperRef = useRef<PaperViewHandle>(null);
   const [paper, setPaper] = useState<OpenedPaper | null>(null);
   const [paperInfo, setPaperInfo] = useState<PaperDocumentInfo | null>(null);
+  const [parsedPaper, setParsedPaper] = useState<ParsedPaper | null>(null);
   const [paperAnnotations, setPaperAnnotations] = useState<PaperAnnotation[]>([]);
   const [paperPage, setPaperPage] = useState(1);
   const [paperZoom, setPaperZoom] = useState(1.25);
@@ -277,6 +279,7 @@ export default function App() {
   async function applyPaper(opened: OpenedPaper) {
     setPaper(opened);
     setPaperInfo(null);
+    setParsedPaper(null);
     setPaperPage(1);
     setViewMode('edit');
     setStatus(`正在解析 ${opened.name}…`);
@@ -304,6 +307,7 @@ export default function App() {
   function closePaper() {
     setPaper(null);
     setPaperInfo(null);
+    setParsedPaper(null);
     setPaperAnnotations([]);
     setStatus('已关闭论文');
   }
@@ -1332,13 +1336,23 @@ export default function App() {
               <div className="paper-body">
                 {paperOutlineOpen && (
                   <aside className="paper-sidebar" aria-label="论文大纲与标注">
+                    {(paperInfo?.meta.title || (paperInfo?.meta.authors.length ?? 0) > 0) && (
+                      <div className="paper-sidebar-section paper-meta">
+                        {paperInfo?.meta.title && <strong className="paper-meta-title">{paperInfo.meta.title}</strong>}
+                        {(paperInfo?.meta.authors.length ?? 0) > 0 && (
+                          <span className="paper-meta-authors">{paperInfo!.meta.authors.join(', ')}</span>
+                        )}
+                      </div>
+                    )}
                     <div className="paper-sidebar-section">
                       <strong>大纲</strong>
                       <div className="paper-outline">
-                        {(paperInfo?.outline.length ?? 0) === 0 && (
-                          <p className="paper-outline-empty">这份 PDF 没有书签大纲。</p>
+                        {(parsedPaper?.outline.length ?? paperInfo?.outline.length ?? 0) === 0 && (
+                          <p className="paper-outline-empty">
+                            {parsedPaper ? '未能从这份 PDF 识别出章节结构。' : '正在解析章节结构…'}
+                          </p>
                         )}
-                        {(paperInfo?.outline ?? []).map((entry, index) => (
+                        {(parsedPaper?.outline.length ? parsedPaper.outline : (paperInfo?.outline ?? [])).map((entry, index) => (
                           <button
                             key={`${entry.page}:${index}`}
                             type="button"
@@ -1352,6 +1366,26 @@ export default function App() {
                         ))}
                       </div>
                     </div>
+                    {(parsedPaper?.references.length ?? 0) > 0 && (
+                      <div className="paper-sidebar-section">
+                        <strong>参考文献 ({parsedPaper!.references.length})</strong>
+                        <div className="paper-reference-list">
+                          {parsedPaper!.references.map(reference => (
+                            <button
+                              key={reference.index}
+                              type="button"
+                              className="paper-reference-entry"
+                              title={reference.raw}
+                            >
+                              <small>[{reference.index}]</small>
+                              <span>{reference.raw.replace(/^\[?\d+[\].)]\s*/, '')}</span>
+                              {reference.doi && <i>DOI</i>}
+                              {reference.arxiv && <i>arXiv</i>}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     <div className="paper-sidebar-section">
                       <strong>标注 ({paperAnnotations.length})</strong>
                       <div className="paper-annotation-list">
@@ -1386,6 +1420,10 @@ export default function App() {
                       setStatus(`已打开 ${paper.name} · ${info.numPages} 页`);
                     }}
                     onError={message => setStatus(message)}
+                    onParsed={parsed => {
+                      setParsedPaper(parsed);
+                      setStatus(`已解析 ${paper.name} · ${parsed.outline.length} 个章节 · ${parsed.references.length} 条参考文献`);
+                    }}
                     onProgress={page => setPaperPage(page)}
                     onZoomChange={setPaperZoom}
                     activeColor={annotationColor}

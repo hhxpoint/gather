@@ -21,7 +21,8 @@
     "pdfjs-dist": "^6.5.438",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "scheduler": "^0.28.0"
+    "scheduler": "^0.28.0",
+    "@gather/paper-core": "0.2.0"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",

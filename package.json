@@ -16,7 +16,7 @@
     "dev": "npm run dev -w @gather/desktop",
     "build": "npm run build -w @gather/desktop && npm run build -w @gather/site && npm run build -w @gather/cli",
     "test": "vitest run",
-    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/editor/tsconfig.json --noEmit && tsc -p apps/desktop/tsconfig.json --noEmit && tsc -p packages/cli/tsconfig.json --noEmit"
+    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/paper-core/tsconfig.json --noEmit && tsc -p packages/editor/tsconfig.json --noEmit && tsc -p apps/desktop/tsconfig.json --noEmit && tsc -p packages/cli/tsconfig.json --noEmit"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
