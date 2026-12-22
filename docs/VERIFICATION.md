@@ -1,6 +1,6 @@
 # Gather 验证矩阵
 
-快照日期：2026-11-23。这里记录“实际执行过什么”，并明确哪些平台/场景没有执行。过时结果应更新或标注为历史基线，不能把计划写成结论。文中的 Phase 0/1 是历史里程碑标签；当前公开版本是 `0.1.0`。
+快照日期：2026-12-22。这里记录“实际执行过什么”，并明确哪些平台/场景没有执行。过时结果应更新或标注为历史基线，不能把计划写成结论。文中的 Phase 0/1/2 是历史里程碑标签；当前公开版本是 `0.1.0`，`0.2.0`（论文阅读器）已本地构建、未发布。
 
 ## 环境
 
@@ -10,6 +10,8 @@
 | 本地 Node | Electron 38.8.6 内置 Node 22.22.0（系统默认 Node 20 不支持所需的 `require(ESM)`） |
 | CI | GitHub Actions `ubuntu-latest` 与 `windows-latest`，Node 24 |
 | 桌面壳 | Electron 38 + electron-vite 4 |
+| PDF 引擎 | pdfjs-dist 6.5.438（worker 以同源 `.mjs` 资产加载，CSP 不放宽） |
+| 论文解析 | `@gather/paper-core` 0.2.0，纯 TypeScript 零依赖 |
 | 编辑器 | CodeMirror 6 + Lezer |
 | 仓库 | `hhxpoint/gather`，main |
 
@@ -40,10 +42,14 @@ apps/desktop/release/win-unpacked/Gather.exe
 
 ## 自动化测试清单
 
-当前 16 个测试文件、126 个测试（Windows 上 124 通过、2 个 POSIX-only 测试跳过；Ubuntu CI 预期全部执行）：
+当前 20 个测试文件、158 个测试（Windows 上 156 通过、2 个 POSIX-only 测试跳过；Ubuntu CI 预期全部执行）。0.2.0 新增 4 个 `paper-core` 测试文件共 32 用例；原有 16 个文件数量未变，仅 `workspace-search.test.ts` 夹具补 `kind: 'markdown'`：
 
 | 文件 | 数量 | 覆盖 |
 | --- | --- | --- |
+| `packages/paper-core/test/tokenize.test.ts` | 5 | transform 求字号与页外 token 剔除、保留带空格的空白 token、基线聚类与按 x 排序、按水平间隙（非字距）补空格、输入乱序仍自上而下 |
+| `packages/paper-core/test/layout.test.ts` | 10 | 合成双栏页 gutter 检测、窄页不切栏、行数太少不切、左栏先读且全宽行原位、单栏保序、垂直间隙分段、字号变化分段、小写续行修复断词、大写续行保留复合词、普通行空格拼接 |
+| `packages/paper-core/test/structure.test.ts` | 13 | 编号标题、关键词标题、图表标题、参考文献条目、顶部/底部边缘带判页眉页脚、首块最大判 title、普通段落为 body、字符数加权中位正文字号、`[n]` 拆分、`n.` 回退、DOI/arXiv/年份解析、无标识符返回 null、分级大纲构建 |
+| `packages/paper-core/test/parse.test.ts` | 4 | 端到端组装 pages/outline/references/fullText 与 schema 版本、左栏先于右栏、标题块检测、空输入 |
 | `packages/core/test/markdown.test.ts` | 7 | GFM、HTML 清洗、链接/图片协议、A4 打印规则、文档模板、计数 |
 | `packages/core/test/text-format.test.ts` | 10 | LF/CRLF/BOM、混合行尾、无结尾换行、跨 IPC 校验 |
 | `packages/editor/test/text-commands.test.ts` | 6 | 选区包装、行前缀、插入 |
@@ -258,10 +264,36 @@ docs/images/gather-pdf-export.png   # 952×1348，PDF 第 1 页
 | 下载页链接 | DOM + GitHub Release API | 4 个 `v0.1.0` 安装包链接与 Release 资产名完全一致；4 个 SHA-256 与 `SHA256SUMS.txt` 一致；页面不含 `Not published`、Phase 或 prerelease 文案 |
 | 窄屏 QA 误判 | headless Chrome `--window-size=390` | 实际布局视口最小 500，截图被裁切；不作为移动端溢出证据 |
 
+## 论文阅读矩阵（0.2.0）
+
+| 场景 | 方式 | 结果 |
+| --- | --- | --- |
+| PDF 打开与读取上限 | `readPaperFile`：stat → 256 MiB 上限 → readFile → SHA-256 | 已落盘，主进程单测未覆盖；上限拒绝路径未在真实窗口触发 |
+| worker 加载（CSP） | 生产构建产物核对 | 通过：`pdf.worker.min-<hash>.mjs` 1.27 MB 与主包同源，CSP 未放宽 |
+| 几何结构解析 | `@gather/paper-core` 32 用例（合成几何夹具） | 通过：tokenize 5 / layout 10 / structure 13 / parse 4 |
+| 双栏阅读顺序 | `parse.test.ts` 左栏先于右栏 + `layout.test.ts` gutter 检测 | 通过（合成夹具）；**真实论文 PDF 未实测** |
+| 断词修复 | `layout.test.ts` 小写续行去连字符、大写续行保留 | 通过 |
+| 参考文献/大纲 | `structure.test.ts` `[n]`/`n.` 拆分、DOI/arXiv/年份、分级大纲 | 通过（合成夹具） |
+| 大纲跳转 | 解析 outline 回退 PDF 书签，dest 解析为页索引 | 已落盘；真实带书签 PDF 的跳转未在窗口验证 |
+| 密码 PDF | `PasswordException` → 密码表单 | 已落盘；未用真实加密 PDF 验证 |
+| 虚拟化渲染 | 视口 ±1 页 overscan，远页 `renderTask.cancel()` + 移除 canvas | 已落盘；500 页级 PDF 内存曲线未实测 |
+| 标注坐标锚定 | 页面分数坐标（0..1 页宽高），`selectionToPageRects` + 行合并 | 类型层已定义；**真实窗口选区→高亮未验证** |
+| 标注持久化 | 内容 SHA-256 键控 `paper-annotations.json`（version 1），逐条 `parseAnnotation` 重校验 | 已落盘；坏条目丢弃逻辑未单测，重开同一文件恢复标注未在窗口验证 |
+| 标注保存防抖 | 600 ms；阅读位置/缩放 700 ms，关闭时同步 flush | 已落盘；强杀时最后一笔是否丢失未验证 |
+| 工作区 PDF | `classifyFile` 识别 `.pdf`，`resolveWorkspaceFile` 校验路径 | 已落盘；工作区点开 PDF 未在窗口验证 |
+| 快捷键/菜单 | 「打开 PDF 论文…」`Ctrl+Alt+P`（避开切换预览的 `Ctrl+Shift+P`） | 已落盘；未在真实窗口按键验证 |
+| 真实论文 PDF 端到端 | — | **未执行**。上述解析结论全部来自合成几何夹具，不代表真实双栏论文效果 |
+
 ## 打包矩阵
 
 | 目标 | 方式 | 结果 |
 | --- | --- | --- |
+| 0.2.0 本地 Windows 构建（2026-12-23） | electron-builder 26.18，`-c.electronDist=node_modules/electron/dist` 跳过下载（见 DEBUG_LOG P2-7） | 通过：`Gather-Setup-0.2.0.exe` 124,671,721 B / `dcabad2f…`；`Gather-Portable-0.2.0.exe` 110,769,287 B / `a4e90dd4…`；未签名；Linux 包未重新构建 |
+| 0.2.0 哈希交叉核对 | Git Bash `sha256sum -c` vs PowerShell `Get-FileHash` | 两个安装包 SHA-256 完全一致；`SHA256SUMS.txt` 181 B |
+| 0.2.0 exe 版本信息 | PowerShell `VersionInfo` | Setup / Portable / win-unpacked `Gather.exe` 均 ProductName=Gather、ProductVersion=0.2.0 |
+| 0.2.0 打包后启动 | 本机双击等价（explorer 启动 win-unpacked `Gather.exe`） | 通过：主进程 + 3 子进程，窗口标题「未命名文稿 · Gather」，主进程 WS 128 MB |
+| 0.2.0 asar 内容核对 | `asar list` + `asar extract` + Python 解析 | 通过：116 个渲染资产；`pdf.worker.min-CIqJB0yW.mjs`（1,271,915 B）在包内且与 bundle 引用哈希一致；paper-core 8 个核心函数、7 个 paper UI class、preload 6 个 API、主进程 6 个 `paper:*` IPC 通道、`CmdOrCtrl+Alt+P` 菜单均在 |
+| 0.2.0 真实窗口打开 PDF | — | **未执行**。非交互会话无法截屏；打包态只验证到「启动 + bundle 完整」，论文阅读器端到端仍需用户手动打开一篇 PDF 确认 |
 | 内部未打包目录（历史） | `npm run stage -w @gather/desktop` | 通过：约 328 MB，`Gather.exe` 可运行并保存文稿；仅供内部冒烟，不是发布物 |
 | 未打包目录可执行文件哈希（历史） | 本地 Windows 构建 | `Gather.exe` 210,149,888 bytes；SHA-256 `62c62d17…`（重建会变化，不是发布校验和） |
 | 本地 NSIS 安装包（0.1.0-phase.0 时期） | electron-builder，Windows | `Gather-Setup-0.1.0-phase.0.exe` 107,158,982 bytes；未签名；ProductName Gather / ProductVersion 0.1.0.0；本地 SHA-256 `43eb057f…` |
@@ -316,7 +348,8 @@ docs/images/gather-pdf-export.png   # 952×1348，PDF 第 1 页
 - 最近工作区列表、单文件（无工作区）会话、滚动位置/光标恢复。
 - 工作区树形折叠、新建/重命名/删除、跨文稿替换、外部新增自动刷新。
 - 工作区搜索历史、包含/排除规则、流式结果与结果分组折叠。
-- 阅读标注、段落/字符级滚动同步、打印专用版式；全应用夜间主题；Linux 字体回退与 200% 缩放。
+- 阅读标注在真实窗口的选区/高亮/笔记/恢复、精确段落/字符级滚动同步、打印专用版式；全应用夜间主题；Linux 字体回退与 200% 缩放。
+- 真实双栏/单栏/含公式表格论文的几何解析效果、500 页 PDF 内存曲线、加密 PDF、带书签 PDF 的大纲跳转。
 - 工作区 2000 文件/深度 8 截断的真实目录与性能。
 
 ## 维护

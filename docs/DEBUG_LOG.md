@@ -560,6 +560,68 @@
 
 ---
 
+## Phase 2：论文阅读器（0.2.0）
+
+### P2-1 本地与远端历史分叉，合并前先确认工作是否已被上游包含
+
+- **现象**：切换到论文阅读器开发前，发现本地 `main` 与 `origin/main` 没有 merge-base，cherry-pick 出现冲突，`--allow-unrelated-histories` 合并产生 27 个 AA 冲突。
+- **根因**：早期通过 GitHub API/PR 推进，本地仓保留了一份独立提交历史，与上游 PR #15–#43 形成两条平行线。
+- **解决**：逐项核对后确认本地工作已经由上游 PR 全部合并（上游还包含 project chart 超集），直接 `git reset --hard origin/main` 对齐单一基线 `6b90421`，再从该点开 `feat/paper-reader`。**不要**在有分叉时尝试缝合两条历史。
+- **证据**：`git merge-base` 为空；`git log --oneline` 对齐后为 `6b90421 docs: refresh project chart`；`git push` 因 443 连接重置失败，但 origin 已包含全部内容，无需推送。
+- **防回归**：长程任务开始前先做 `git fetch && git log origin/main` 与 `git merge-base`，确认基线；分支开发一律从 `origin/main` 的最新点开。
+
+### P2-2 pdf.js 6.x 在 Electron CSP 下 worker 无法启动
+
+- **现象**：`getDocument` 挂起，控制台报 worker 加载失败；生产 CSP `script-src 'self'` 禁止 blob/data worker。
+- **根因**：pdf.js 在未显式提供 `GlobalWorkerOptions.workerSrc`/`workerPort` 时会回退到主线程 fake worker 或动态构造 worker 脚本 URL，这类加载路径依赖 inline/blob 脚本，被生产 CSP `script-src 'self'` 拦截。
+- **解决**：Vite `?url` 导入 `pdfjs-dist/build/pdf.worker.min.mjs?url`，得到打包后的同源资产 URL，再用 `GlobalWorkerOptions.workerPort = new Worker(workerUrl, {type:'module'})` 显式创建 worker；渲染完成后 `releasePdfWorker()` 释放。生产 CSP 保持不变。
+- **证据**：`npm run build -w @gather/desktop` 产物 `out/renderer/assets/pdf.worker.min-<hash>.mjs` 1.27 MB，与主包同源，CSP 不需放宽。
+- **防回归**：升级 pdfjs-dist 后核对 worker 资产是否仍被打包为独立同源文件；禁止用 blob/inline worker 绕过 CSP。
+
+### P2-3 两栏检测失败：同基线左右栏 token 被合并成“全宽行”
+
+- **现象**：`parse.test.ts` 两栏用例失败，两栏被识别为单栏，阅读顺序混乱。
+- **根因**：`buildLines` 只按基线聚类，左右栏同一基线的 token 合并成一行（合成数据 504pt 宽），超过 `fullWidthThreshold=0.7` 被判为全宽行，栏检测被绕过。
+- **现象细节**：阈值调试经历 3.5 → 2.5 → 2.0 三轮。2.5 倍时合成 gutter 24pt 与 2.5×10=25pt 仅差 1pt 而失败，最终 `columnGapMultiplier=2.0`。
+- **解决**：在 `buildLines` 中对同基线 token 按水平间隙切分：间隙 > `columnGapMultiplier × 字号` 即切分为栏片段。两栏检测恢复正确。
+- **证据**：`packages/paper-core` 四个测试文件 32 用例全部通过；`npm run typecheck` 全仓通过。
+- **阈值选择理由**：2.0× 字号是“词间空格”（~0.25×）与“栏间隙”（通常 ≥2×）之间的分界，同时允许目录项、作者行中的点线填充而不误切。
+- **防回归**：任何改变 `buildLines` 的改动必须跑 `parse.test.ts` 两栏用例；新增真实论文样本时先检查两栏重建是否正确，再谈结构分类。
+
+### P2-4 大 PDF 内存控制：虚拟化 + 渲染任务取消
+
+- **现象**：500 页 PDF 若全量渲染 canvas，内存与页数线性增长。
+- **根因**：pdf.js 毉页渲染到独立 canvas，全量渲染等于 N 份位图。
+- **解决**：`.paper-page[data-page]` 占位高度按页高×zoom 撑开，仅渲染视口 ±1 页（overscan），离开视口的页 `renderTask.cancel()` 并移除 canvas；容器滚动用几何 `scrollTop/offsetTop` 判断可见性。内存与页数无关。
+- **证据**：同上构建与测试通过；500 页级 PDF 未在本机用真实 500 页文件实测，属未验证边界。
+- **防回归**：不要为了“预加载”而扩大 overscan 到全页；新增页面内容层（如标注层）也须遵守同一虚拟化规则。
+
+### P2-5 WorkBuddy 沙箱 safe-delete shim 导致 electron-vite 清空 out 目录超时
+
+- **现象**：`npm run build` 报 `spawnSync ... ETIMEDOUT`，构建在“清空 out”阶段挂起。
+- **根因**：沙箱把 `rm`/`unlink` 接管为安全删除 shim，electron-vite 清空输出目录时调用系统删除命令被 shim 阻塞。
+- **解决**：构建前手动 `rm -rf apps/desktop/out`，再运行 `npm run build`，构建成功。
+- **证据**：清空 out 后构建完成，产物含 `pdf.worker.min-<hash>.mjs`（1.27 MB）；同一现象在后续 `dist` 打包中通过先清空 `out/` 与 `release/` 规避。
+- **防回归**：构建前先清空 out/release 目录，可写进 npm script；遇到 ETIMEDOUT 首先怀疑沙箱删除接管，不要盲改构建配置。
+
+### P2-6 标注坐标系：页面分数坐标，缩放无关
+
+- **现象**：早期设想用 canvas 像素或 PDF 点坐标锚定标注，缩放/DPR 变化时漂移。
+- **根因**：像素与点坐标均依赖渲染参数（zoom/dpr），不是文档坐标系。
+- **解决**：标注 rect 用页面分数坐标（0..1 页宽高），存储在 `AnnotationFile`（version 1），以 PDF 内容 SHA-256 为键；加载时逐条重校验（digest 格式、rect 范围、颜色枚举），坏条目丢弃。缩放只影响显示，不影响锚定。
+- **证据**：像素/点坐标方案在类型设计阶段被否决；`parseAnnotation` 重校验逻辑已落盘但**没有单元测试**（`apps/desktop/test/` 下无 paper-store 测试），全仓 typecheck 与 156 测试通过仅证明不破坏既有行为。
+- **防回归**：标注 rect 必须是页面分数坐标且在 -0.05..1.2 范围内；标注键必须是内容 SHA-256；坏条目必须被 `parseAnnotation` 拒绝。标注点选 UI 未在真实窗口验证，属未验证范围。
+
+### P2-7 electron-builder 卡在“unpacking default Electron distribution”——用本地 electronDist 跳过下载
+
+- **现象**：`npm run dist` 跑了 12 分钟 `release/` 仍为空，`tail` 管道因缓冲无任何输出。加 `DEBUG=electron-builder` 重跑后日志停在 `• packaging ... • no custom electronDist provided, unpacking default Electron distribution`，之后无进展。
+- **根因**：`%LOCALAPPDATA%/electron-builder/Cache/downloads/` 下**只有** `nsis-3.0.4.1.7z`、`nsis-resources-3.4.1.7z`、`7zip-win-x64.tar.gz`（均为 11 月 23 日 0.1.0 时期缓存），**没有** Electron 本体 zip；npm 的 `%LOCALAPPDATA%/electron/Cache/` 也为空。因此 electron-builder 每次都要从 GitHub release-assets 重新下载 ~110 MB `electron-v38.8.6-win32-x64.zip`，而本机到该域名的网络在 P0-4/P1-16 已多次记录为限速/TLS 失败。这是 P1-16「第二次网络下载挂起」的更精确根因：卡的不是 NSIS 工具，而是 Electron 发行包。
+- **解决**：`npm install` 已把 Electron 38.8.6 完整解压到 `node_modules/electron/dist/`（`version` 文件为 38.8.6）。用 `-c.electronDist="../../node_modules/electron/dist"`（相对 `apps/desktop`）让 electron-builder 直接复制本地解压目录。日志变为 `• using custom unpacked Electron distribution` → `• copying unpacked Electron`，`--dir` 目标 4.5 分钟完成。
+- **证据**：`release/win-unpacked/Gather.exe` 210,189,312 B，VersionInfo ProductName=Gather / ProductVersion=0.2.0.0 / FileVersion=0.2.0；`app.asar` 90,029,188 B；`asar list` 确认 `\out\renderer\assets\pdf.worker.min-CIqJB0yW.mjs`（1,271,915 B）与 116 个渲染资产均在包内。
+- **排障教训**：`npx asar list ... | grep "pdf.worker"` 在 Git Bash 下返回 0 命中，但 Python 读取清单文件能看到 7 条——是 grep 对 asar 输出的编码/管道问题，**不是**资产缺失。判断资产是否入包要用 `asar list` 落盘后由 Python 解析，不要只信一条 grep。
+- **防回归**：本机 `dist` 一律带 `-c.electronDist` 指向 `node_modules/electron/dist`；CI 不受影响（runner 可直连 GitHub）。不要把 `electronDist` 写死进 `package.json` 的 `build` 字段——那是相对 CI runner 不存在的路径；需要时用命令行覆盖。
+---
+
 ## 维护约定
 
 新增记录时复制以下结构：

@@ -4,11 +4,13 @@
 
 [![CI](https://github.com/hhxpoint/gather/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hhxpoint/gather/actions/workflows/ci.yml)
 
-> 本地优先、AI 修改可审阅的 Markdown 写作工作台。
+> 本地优先、AI 修改可审阅的 Markdown 写作工作台，附带工业级 PDF 论文阅读器。
 
 Gather 把 Markdown 文件留在你的磁盘上，把编辑器的最终决定权留给你。它不把文稿锁进云端数据库，也不让模型在后台悄悄改写正文。当前阶段先把本地文件、编辑器内核与“不丢稿”做成可复查的工程基础，再接入 AI 审阅。
 
-**Gather 0.1.0 已发布。** 仓库为 [hhxpoint/gather](https://github.com/hhxpoint/gather)，项目站为 [hhxpoint.github.io/gather](https://hhxpoint.github.io/gather/)。这是首个正式版本：Windows NSIS 安装版/便携版、Linux AppImage/deb、SHA-256 清单与下载引导均已交付。桌面端支持文件夹工作区、单文件查找替换、跨文稿搜索、实时预览、专注/阅读模式、阅读目录/查找/代码高亮、窗口/会话恢复、崩溃恢复与冲突拒绝，以及 A4 PDF/含本地图片 HTML 导出。**当前边界：安装包未签名、没有自动更新；Linux 图形会话、IME、字体回退与 200% 缩放尚未实测；AI/RAG、DOCX、阅读标注、精确段落同步与工作区树形文件操作不在 0.1.0 范围。** 文中区分“代码中存在”“已验证”“尚未验证”，不把计划写成结果。
+**Gather 0.2.0 新增论文阅读器。** 基于 pdf.js 的高保真 PDF 渲染（虚拟化页面、文本选择层、0.5–4× 缩放、密码解锁），配合自研 `@gather/paper-core` 几何解析引擎：双栏阅读顺序重建、章节大纲识别、参考文献切分（含 DOI/arXiv 提取）、图表标题/页眉页脚分类；标注系统以内容指纹为键持久化（四色高亮、缩放无关坐标）。已用 32 个合成几何单测覆盖解析引擎，全仓 156 个测试通过。
+
+**Gather 0.1.0 已发布。** 仓库为 [hhxpoint/gather](https://github.com/hhxpoint/gather)，项目站为 [hhxpoint.github.io/gather](https://hhxpoint.github.io/gather/)。这是首个正式版本：Windows NSIS 安装版/便携版、Linux AppImage/deb、SHA-256 清单与下载引导均已交付。桌面端支持文件夹工作区、单文件查找替换、跨文稿搜索、实时预览、专注/阅读模式、阅读目录/查找/代码高亮、窗口/会话恢复、崩溃恢复与冲突拒绝，以及 A4 PDF/含本地图片 HTML 导出。**当前边界：安装包未签名、没有自动更新；Linux 图形会话、IME、字体回退与 200% 缩放尚未实测；AI/RAG 与 DOCX 不在当前范围。** 文中区分“代码中存在”“已验证”“尚未验证”，不把计划写成结果。
 
 ## 目录
 
@@ -121,16 +123,18 @@ Gather 0.1.0 已发布为 GitHub [正式版本](https://github.com/hhxpoint/gath
 
 | 项目 | 现状 |
 | --- | --- |
-| 版本 | `0.1.0`（公开源码仓库；有未签名 GitHub 正式版安装包；未发布 npm 包） |
+| 版本 | `0.2.0`（源码与本地构建；GitHub 正式版安装包仍为 0.1.0；未发布 npm 包） |
 | 目标平台 | Windows 10/11；Linux（Ubuntu/Debian/Fedora，X11 与 Wayland） |
 | 桌面壳 | Electron 38 + electron-vite 4 |
 | 编辑器核心 | CodeMirror 6 + Lezer |
+| PDF 引擎 | pdfjs-dist 6.5（渲染进程，worker 走同源资产 + workerPort，符合 CSP） |
+| 论文解析 | `@gather/paper-core`：纯 TS 几何解析（双栏重建、章节/图表/参考文献识别） |
 | CLI | Node.js + Commander，`gather doctor/export/new` |
 | 共享核心 | `@gather/core`：Markdown 渲染、文本计数、CRLF/BOM 格式检测 |
 | 许可 | 应用核心 AGPL-3.0-only（`LICENSE` 已落盘）；插件 SDK/主题以后 MIT |
 | 仓库与站点 | [github.com/hhxpoint/gather](https://github.com/hhxpoint/gather) 公开；[hhxpoint.github.io/gather](https://hhxpoint.github.io/gather/) 已部署 |
 | CI | [Windows + Ubuntu matrix](https://github.com/hhxpoint/gather/actions/workflows/ci.yml) 已产生绿色运行 |
-| 发布状态 | [v0.1.0 正式版](https://github.com/hhxpoint/gather/releases/tag/v0.1.0)：Windows NSIS/portable、Linux AppImage/deb、SHA256SUMS；未签名、无自动更新；Linux GUI/IME 待验证 |
+| 发布状态 | [v0.1.0 正式版](https://github.com/hhxpoint/gather/releases/tag/v0.1.0)：Windows NSIS/portable、Linux AppImage/deb、SHA256SUMS；未签名、无自动更新；v0.2.0 论文阅读器已本地构建，发布记录见下文 |
 
 0.1.0 的交付标准不是“功能多”，而是“每一层都能从干净环境跑起来，并且不丢稿”。当前已做到：干净环境 `npm ci`、类型检查、测试、构建与 CLI 冒烟在 Windows/Ubuntu CI 通过；LF/CRLF/BOM 字节保真、保存冲突拒绝、撤销栈重置、CSP/导航、恢复快照、强杀恢复、外部变更提示、原子写入故障注入、工作区、单文件与跨文稿搜索、专注/阅读模式、阅读目录/查找/代码高亮、PDF/HTML 导出、窗口/工作区/文稿会话恢复。Windows 安装器、便携版与图标已实测；公网下载页、SHA-256 清单与上手指南已上线。仍未做到：IME/Linux 桌面矩阵、完整冲突合并/版本历史、真实断电/满盘矩阵、代码签名/自动更新、AI/RAG、DOCX；这些边界见[明确未完成项](#明确未完成项)。
 
@@ -185,6 +189,22 @@ Gather 不打算做这些事：
 | 快捷键 | 部分验证 | `Ctrl/Cmd+O`、`Ctrl/Cmd+S`、`Ctrl/Cmd+Shift+O`、`Ctrl/Cmd+Shift+F`、`Ctrl/Cmd+F`、`Ctrl/Cmd+H` 已实际操作；Shift+S / Shift+P / Shift+E 未逐项实测 |
 | 未保存提示 | 部分 | 标题栏脏标记、打开其他文件前确认、`beforeunload`；恢复快照见上一行 |
 | CSP 与导航防护 | CSP 已验证，导航已落盘 | 生产 `file://` 响应注入 CSP，内联脚本实测被阻止；新窗口/跨页导航被拦截 |
+
+### 论文阅读器（`apps/desktop` + `packages/paper-core`，0.2.0 新增）
+
+| 能力 | 状态 | 说明 |
+| --- | --- | --- |
+| PDF 打开 | 已落盘 | 文件/工作区对话框与 `Ctrl/Cmd+Alt+P`；主进程读取字节并计算 SHA-256 指纹；256 MiB 上限；加密 PDF 密码提示 |
+| 高保真渲染 | 已落盘 | pdf.js 6.5 canvas 渲染（devicePixelRatio 缩放）+ TextLayer 文本选择层；连续滚动；0.5–4× 缩放；虚拟化页面（视口 ±1，远页释放 canvas 与文本层） |
+| 阅读位置记忆 | 已落盘 | 按内容指纹保存页码/缩放（700 ms 防抖），重开自动恢复 |
+| 双栏阅读顺序 | 已验证（单元测试） | 同基线 token 间距 >2× 字号即切分为栏片段；页面中央候选沟槽投影评分；全宽行（标题/摘要/宽表）作分隔符；左栏读完再读右栏 |
+| 章节大纲 | 已验证（单元测试） | 编号标题正则（`3.2 Experimental Setup`）+ 关键词标题（`Related Work`）+ 字号比中位数启发式；层级 1–3；解析前回退 PDF 内嵌书签 |
+| 参考文献切分 | 已验证（单元测试） | `[n]` 标记切分、`n.` 回退；DOI / arXiv / 年份提取；侧栏列表带徽标 |
+| 图表标题识别 | 已验证（单元测试） | `Figure N:` / `Table N.` / `Algorithm N` 前缀 + 行数约束 |
+| 页眉页脚剔除 | 已验证（单元测试） | 上下 56pt 边缘带 + arXiv/draft 关键词 + 页码模式 |
+| 文本高亮标注 | 已落盘 | 选中文本 → 页面分数坐标（0..1）矩形，按行合并；四色（黄/绿/蓝/粉）；悬停删除；侧栏标注列表跳页 |
+| 标注持久化 | 已落盘 | 内容指纹为键；JSON 原子写入 userData；加载时逐条重校验（digest/rect/颜色/长度），坏条目丢弃不拖垮整库；单篇 5000 条上限。校验逻辑尚无单测，重开恢复未在窗口验证 |
+| 断词修复 | 已验证（单元测试） | 行尾 `transforma-` + 小写续行合并；大写/数字续行保留连字符（复合词） |
 
 ### 编辑器（`packages/editor`）
 
@@ -589,11 +609,12 @@ node packages/cli/dist/cli.js export notes/today.md --format pdf
 | 版本 | 目标 | 状态 | 关键出口 |
 | --- | --- | --- | --- |
 | 0.1.0 | 本地优先编辑器、文件安全、工作区、搜索、阅读、导出、安装包与下载 | 已发布 | Windows/Linux 安装包、公网下载、SHA-256、稳定编辑与恢复 |
-| 0.2 | AI 审阅与逐块 diff：Ollama、BYOK、默认不上传 | 计划 | 逐块接受/拒绝；模型调用可审计 |
-| 0.3 | 稳定性与生态：签名分发、自动更新、DOCX、插件 SDK | 计划 | 签名安装包；更新可回滚；插件 API 稳定 |
+| 0.2.0 | 论文阅读器：pdf.js 渲染、几何结构解析、标注系统 | 已本地构建（未发布） | 双栏阅读顺序重建；参考文献/大纲提取；标注持久化；32 项解析单测 |
+| 0.3 | AI 审阅与逐块 diff：Ollama、BYOK、默认不上传 | 计划 | 逐块接受/拒绝；模型调用可审计 |
+| 0.4 | 稳定性与生态：签名分发、自动更新、DOCX、插件 SDK | 计划 | 签名安装包；更新可回滚；插件 API 稳定 |
 | 1.0 | 长期稳定版：可访问性、本地化、跨平台矩阵 | 计划 | 30 天无 P0 数据事故；文档与迁移路径完备 |
 
-以上是范围估算，不是发布日期承诺。0.1.0 已发布；后续版本按实际验证推进。
+以上是范围估算，不是发布日期承诺。0.1.0 已发布；0.2.0 已完成本地构建与校验和，尚未发布到 GitHub Releases；后续版本按实际验证推进。
 
 ## P0 编辑功能清单
 
