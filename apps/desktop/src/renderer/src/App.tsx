@@ -30,6 +30,8 @@ import {
   X,
 } from 'lucide-react';
 import { ReadingView, type ReadingViewHandle } from './ReadingView';
+import PaperView, { type PaperViewHandle } from './PaperView';
+import { ANNOTATION_COLORS } from './paper-annotations';
 import { describeTextFormat } from '@gather/core/text-format';
 import { MarkdownEditor, countText, type MarkdownEditorHandle } from '@gather/editor';
 import { errorMessage } from '../../shared/errors';
@@ -46,6 +48,11 @@ import type {
   WorkspaceSearchHit,
   WorkspaceSearchResult,
 } from '../../shared/files';
+import type {
+  OpenedPaper,
+  PaperAnnotation,
+  PaperDocumentInfo,
+} from '../../shared/paper';
 
 const sample = `# 把想法，慢慢写清楚。
 
@@ -84,6 +91,8 @@ function GatherMark() {
 interface Actions {
   open: () => Promise<void>;
   openFolder: () => Promise<void>;
+  openPaper: () => Promise<void>;
+  closePaper: () => void;
   save: () => Promise<void>;
   saveAs: () => Promise<void>;
   togglePreview: () => void;
@@ -158,6 +167,15 @@ export default function App() {
   const [searching, setSearching] = useState(false);
   const [searchResult, setSearchResult] = useState<WorkspaceSearchResult | null>(null);
   const editorRef = useRef<MarkdownEditorHandle>(null);
+  const paperRef = useRef<PaperViewHandle>(null);
+  const [paper, setPaper] = useState<OpenedPaper | null>(null);
+  const [paperInfo, setPaperInfo] = useState<PaperDocumentInfo | null>(null);
+  const [paperAnnotations, setPaperAnnotations] = useState<PaperAnnotation[]>([]);
+  const [paperPage, setPaperPage] = useState(1);
+  const [paperZoom, setPaperZoom] = useState(1.25);
+  const [paperOutlineOpen, setPaperOutlineOpen] = useState(true);
+  const [annotationColor, setAnnotationColor] = useState<PaperAnnotation['color']>('yellow');
+  const annotationsSaveTimer = useRef(0);
   const actionsRef = useRef<Actions | null>(null);
   const docRef = useRef(doc);
   docRef.current = doc;
@@ -256,17 +274,65 @@ export default function App() {
     void window.gather?.listRecoveries().then(setRecoveries).catch(() => undefined);
   }
 
+  async function applyPaper(opened: OpenedPaper) {
+    setPaper(opened);
+    setPaperInfo(null);
+    setPaperPage(1);
+    setViewMode('edit');
+    setStatus(`正在解析 ${opened.name}…`);
+    try {
+      const saved = await window.gather?.listAnnotations(opened.digest);
+      setPaperAnnotations(saved ?? []);
+    } catch {
+      setPaperAnnotations([]);
+    }
+  }
+
+  async function openPaper() {
+    try {
+      if (!window.gather) { setStatus('请在 Electron 桌面端打开论文'); return; }
+      if (dirtyRef.current && !window.confirm('当前文稿有未保存修改。仍要打开论文吗？')) {
+        return;
+      }
+      const opened = await window.gather.openPaper();
+      if (opened) await applyPaper(opened);
+    } catch (error) {
+      setStatus(errorMessage(error, '打开论文失败'));
+    }
+  }
+
+  function closePaper() {
+    setPaper(null);
+    setPaperInfo(null);
+    setPaperAnnotations([]);
+    setStatus('已关闭论文');
+  }
+
+  function updatePaperAnnotations(next: PaperAnnotation[]) {
+    setPaperAnnotations(next);
+    if (!paper) return;
+    window.clearTimeout(annotationsSaveTimer.current);
+    annotationsSaveTimer.current = window.setTimeout(() => {
+      void window.gather?.saveAnnotations(paper.digest, next).catch(error => {
+        setStatus(errorMessage(error, '标注保存失败'));
+      });
+    }, 600);
+  }
+
   async function open() {
     try {
       if (!window.gather) { setStatus('请在 Electron 桌面端打开文件'); return; }
       if (dirtyRef.current && !window.confirm('当前文稿有未保存修改。仍要打开其他文件吗？')) {
         return;
       }
-      const file = await window.gather.openFile();
-      if (file) {
-        await discardCurrentRecovery();
-        applyOpenedFile(file);
+      const result = await window.gather.openFile();
+      if (!result) return;
+      if ('paper' in result && result.paper) {
+        await applyPaper(result.paper);
+        return;
       }
+      await discardCurrentRecovery();
+      applyOpenedFile(result as OpenedFile);
     } catch (error) {
       setStatus(errorMessage(error, '打开失败'));
     }
@@ -403,8 +469,12 @@ export default function App() {
     setStatus(`正在打开 ${file.relativePath}…`);
     try {
       const opened = await window.gather.openWorkspaceFile(file.relativePath);
+      if ('paper' in opened && opened.paper) {
+        await applyPaper(opened.paper);
+        return true;
+      }
       await discardCurrentRecovery();
-      applyOpenedFile(opened);
+      applyOpenedFile(opened as OpenedFile);
       return true;
     } catch (error) {
       setStatus(errorMessage(error, '打开工作区文件失败'));
@@ -669,6 +739,8 @@ export default function App() {
   actionsRef.current = {
     open,
     openFolder,
+    openPaper,
+    closePaper,
     save,
     saveAs,
     togglePreview,
@@ -727,6 +799,7 @@ export default function App() {
       if (!actions) return;
       if (action === 'open') void actions.open();
       if (action === 'openFolder') void actions.openFolder();
+      if (action === 'openPaper') void actions.openPaper();
       if (action === 'save') void actions.save();
       if (action === 'saveAs') void actions.saveAs();
       if (action === 'togglePreview') actions.togglePreview();
@@ -756,6 +829,10 @@ export default function App() {
       if (event.key.toLowerCase() === 'f' && event.shiftKey) {
         event.preventDefault();
         actionsRef.current?.workspaceSearch();
+      }
+      if (event.key.toLowerCase() === 'p' && event.altKey) {
+        event.preventDefault();
+        void actionsRef.current?.openPaper();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -913,6 +990,9 @@ export default function App() {
         </div>
         <div className="header-actions">
           <button className="quiet-button" onClick={() => void open()} title="打开 (Ctrl/Cmd+O)"><FileDown size={16} />打开</button>
+          <button className="quiet-button icon-only" onClick={() => void openPaper()} title="打开 PDF 论文 (Ctrl/Cmd+Alt+P)" aria-label="打开 PDF 论文">
+            <BookOpen size={16} />
+          </button>
           <button className="quiet-button icon-only" onClick={() => void openFolder()} title="打开文件夹 (Ctrl/Cmd+Shift+O)" aria-label="打开文件夹" disabled={workspaceBusy}>
             {workspaceBusy ? <LoaderCircle className="spin" size={16} /> : <FolderOpen size={16} />}
           </button>
@@ -1192,7 +1272,7 @@ export default function App() {
                         onClick={() => void openWorkspaceFile(file)}
                         title={file.relativePath}
                       >
-                        <FileText size={14} />
+                        {file.kind === 'paper' ? <BookOpen size={14} /> : <FileText size={14} />}
                         <span className="workspace-file-copy">
                           <strong>{file.name}</strong>
                           {file.relativePath !== file.name && <small>{file.relativePath}</small>}
@@ -1207,18 +1287,126 @@ export default function App() {
           </aside>
         )}
         <main className="editor-surface">
-          <MarkdownEditor
-            ref={editorRef}
-            value={doc}
-            onChange={updateDoc}
-            livePreview={livePreview}
-            documentVersion={documentVersion}
-            previewContext={path ?? 'untitled'}
-            onOpenLink={openLink}
-            resolveImage={resolvePreviewImageSrc}
-            editable={viewMode !== 'reading'}
-            placeholder="从一句话开始。"
-          />
+          {paper ? (
+            <section className="paper-shell" aria-label="PDF 论文阅读">
+              <header className="paper-toolbar">
+                <div className="paper-identity">
+                  <BookOpen size={15} />
+                  <strong title={paper.path}>{paper.name.replace(/\.pdf$/i, '')}</strong>
+                  {paperInfo && <span>{paperInfo.numPages} 页</span>}
+                </div>
+                <div className="paper-toolbar-actions">
+                  <button
+                    type="button"
+                    className={paperOutlineOpen ? 'quiet-button active' : 'quiet-button'}
+                    onClick={() => setPaperOutlineOpen(value => !value)}
+                    title="显示/隐藏大纲与标注面板"
+                    aria-pressed={paperOutlineOpen}
+                  >
+                    <List size={15} />
+                    大纲
+                  </button>
+                  <span className="paper-zoom">
+                    <button type="button" onClick={() => paperRef.current?.setZoomLevel((paperRef.current?.getProgress().zoom ?? 1.25) - 0.25)} title="缩小" aria-label="缩小">−</button>
+                    <span>{Math.round(paperZoom * 100)}%</span>
+                    <button type="button" onClick={() => paperRef.current?.setZoomLevel((paperRef.current?.getProgress().zoom ?? 1.25) + 0.25)} title="放大" aria-label="放大">+</button>
+                  </span>
+                  <span className="paper-page-indicator">{paperPage} / {paperInfo?.numPages ?? '…'}</span>
+                  {(['yellow', 'green', 'blue', 'pink'] as const).map(color => (
+                    <button
+                      key={color}
+                      type="button"
+                      className={`paper-color-dot${annotationColor === color ? ' active' : ''}`}
+                      style={{ background: ANNOTATION_COLORS[color] }}
+                      title={`标注颜色：${color}`}
+                      aria-label={`标注颜色 ${color}`}
+                      onClick={() => setAnnotationColor(color)}
+                    />
+                  ))}
+                  <button type="button" className="quiet-button" onClick={closePaper} title="关闭论文，回到编辑器">
+                    <X size={14} />
+                    关闭
+                  </button>
+                </div>
+              </header>
+              <div className="paper-body">
+                {paperOutlineOpen && (
+                  <aside className="paper-sidebar" aria-label="论文大纲与标注">
+                    <div className="paper-sidebar-section">
+                      <strong>大纲</strong>
+                      <div className="paper-outline">
+                        {(paperInfo?.outline.length ?? 0) === 0 && (
+                          <p className="paper-outline-empty">这份 PDF 没有书签大纲。</p>
+                        )}
+                        {(paperInfo?.outline ?? []).map((entry, index) => (
+                          <button
+                            key={`${entry.page}:${index}`}
+                            type="button"
+                            className="paper-outline-entry"
+                            style={{ paddingLeft: `${8 + Math.min(entry.level, 5) * 12}px` }}
+                            onClick={() => paperRef.current?.goToPage(entry.page + 1)}
+                            title={entry.title}
+                          >
+                            {entry.title}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="paper-sidebar-section">
+                      <strong>标注 ({paperAnnotations.length})</strong>
+                      <div className="paper-annotation-list">
+                        {paperAnnotations.length === 0 && (
+                          <p className="paper-outline-empty">选中正文即可高亮标注。</p>
+                        )}
+                        {paperAnnotations.map(annotation => (
+                          <button
+                            key={annotation.id}
+                            type="button"
+                            className="paper-annotation-item"
+                            onClick={() => paperRef.current?.goToPage(annotation.page + 1)}
+                            title={annotation.text}
+                          >
+                            <i style={{ background: ANNOTATION_COLORS[annotation.color] }} />
+                            <span>{annotation.text.slice(0, 80)}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </aside>
+                )}
+                <div className="paper-stage">
+                  <PaperView
+                    ref={paperRef}
+                    bytes={paper.bytes}
+                    digest={paper.digest}
+                    annotations={paperAnnotations}
+                    onAnnotationsChange={updatePaperAnnotations}
+                    onDocumentInfo={info => {
+                      setPaperInfo(info);
+                      setStatus(`已打开 ${paper.name} · ${info.numPages} 页`);
+                    }}
+                    onError={message => setStatus(message)}
+                    onProgress={page => setPaperPage(page)}
+                    onZoomChange={setPaperZoom}
+                    activeColor={annotationColor}
+                  />
+                </div>
+              </div>
+            </section>
+          ) : (
+            <MarkdownEditor
+              ref={editorRef}
+              value={doc}
+              onChange={updateDoc}
+              livePreview={livePreview}
+              documentVersion={documentVersion}
+              previewContext={path ?? 'untitled'}
+              onOpenLink={openLink}
+              resolveImage={resolvePreviewImageSrc}
+              editable={viewMode !== 'reading'}
+              placeholder="从一句话开始。"
+            />
+          )}
         </main>
       </div>
 

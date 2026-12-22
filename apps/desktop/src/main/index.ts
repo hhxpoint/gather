@@ -10,6 +10,7 @@ import { exportDocument } from './document-export';
 import { resolvePreviewImage } from './image-preview';
 import { listWorkspace, resolveWorkspaceFile } from './workspace';
 import { cancelWorkspaceSearch, runWorkspaceSearch } from './workspace-search-service';
+import { AnnotationStore, isPdfFile, readPaperFile, ReadingStateStore } from './paper-store';
 import {
   normalizeWindowState,
   WindowStateStore,
@@ -27,6 +28,7 @@ import type {
   WorkspaceRestoreResult,
   WorkspaceSearchOptions,
 } from '../shared/files';
+import type { PaperAnnotation } from '../shared/paper';
 
 const isDev = Boolean(process.env.ELECTRON_RENDERER_URL);
 const fileWatcher = new ActiveFileWatcher();
@@ -197,7 +199,12 @@ async function loadWindowState(store: WindowStateStore): Promise<SavedWindowStat
   );
 }
 
-function registerIpc(recoveryStore: RecoveryStore, workspaceSessions: WorkspaceSessionStore) {
+function registerIpc(
+  recoveryStore: RecoveryStore,
+  workspaceSessions: WorkspaceSessionStore,
+  annotationStore: AnnotationStore,
+  readingStateStore: ReadingStateStore,
+) {
   const rememberActiveFile = (filePath: string) => {
     if (!workspaceRoot) {
       void workspaceSessions.clear().catch(() => undefined);
@@ -224,15 +231,75 @@ function registerIpc(recoveryStore: RecoveryStore, workspaceSessions: WorkspaceS
 
   handleIpc('file:open', async () => {
     const result = await dialog.showOpenDialog(mainWindow!, {
-      title: '打开 Markdown 文稿',
+      title: '打开 Markdown 文稿或 PDF',
       properties: ['openFile'],
-      filters: [{ name: 'Markdown', extensions: ['md', 'markdown', 'mdown', 'mkd', 'txt'] }],
+      filters: [
+        { name: 'Markdown / PDF', extensions: ['md', 'markdown', 'mdown', 'mkd', 'txt', 'pdf'] },
+      ],
     });
     if (result.canceled || !result.filePaths[0]) return null;
-    const file = await readMarkdownFile(result.filePaths[0]);
+    const chosen = result.filePaths[0];
+    if (isPdfFile(chosen)) {
+      const paper = await readPaperFile(chosen);
+      rememberActiveFile(paper.path);
+      return { paper };
+    }
+    const file = await readMarkdownFile(chosen);
     rememberActiveFile(file.path);
     watchActiveFile(file);
     return file;
+  });
+
+  handleIpc('paper:open', async () => {
+    const result = await dialog.showOpenDialog(mainWindow!, {
+      title: '打开 PDF 论文',
+      properties: ['openFile'],
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+    });
+    if (result.canceled || !result.filePaths[0]) return null;
+    const paper = await readPaperFile(result.filePaths[0]);
+    rememberActiveFile(paper.path);
+    return paper;
+  });
+
+  handleIpc('paper:openWorkspace', async (_event, payload: unknown) => {
+    if (!workspaceRoot) throw new Error('当前没有打开的工作区。');
+    if (typeof payload !== 'string') throw new Error('工作区文件路径无效。');
+    const path = await resolveWorkspaceFile(workspaceRoot, payload);
+    if (!isPdfFile(path)) throw new Error('所选文件不是 PDF。');
+    const paper = await readPaperFile(path);
+    rememberActiveFile(paper.path);
+    return paper;
+  });
+
+  handleIpc('paper:listAnnotations', async (_event, payload: unknown) => {
+    if (typeof payload !== 'string') throw new Error('论文指纹无效。');
+    return annotationStore.list(payload);
+  });
+
+  handleIpc('paper:saveAnnotations', async (_event, payload: unknown) => {
+    const record = asRecord(payload);
+    if (typeof record.digest !== 'string' || !record.digest) throw new Error('论文指纹无效。');
+    if (!Array.isArray(record.annotations)) throw new Error('标注数据无效。');
+    await annotationStore.save(record.digest, record.annotations as PaperAnnotation[]);
+  });
+
+  handleIpc('paper:readReadingState', async (_event, payload: unknown) => {
+    if (typeof payload !== 'string') return null;
+    return readingStateStore.read(payload);
+  });
+
+  handleIpc('paper:writeReadingState', async (_event, payload: unknown) => {
+    const record = asRecord(payload);
+    if (typeof record.digest !== 'string' || !record.digest) throw new Error('论文指纹无效。');
+    const state = asRecord(record.state);
+    if (!Number.isInteger(state.page) || (state.page as number) < 0) throw new Error('阅读位置无效。');
+    if (typeof state.offset !== 'number' || typeof state.zoom !== 'number') throw new Error('阅读位置无效。');
+    await readingStateStore.write(record.digest, {
+      page: state.page as number,
+      offset: state.offset,
+      zoom: state.zoom,
+    });
   });
 
   handleIpc('workspace:restore', async (): Promise<WorkspaceRestoreResult> => {
@@ -304,6 +371,11 @@ function registerIpc(recoveryStore: RecoveryStore, workspaceSessions: WorkspaceS
     if (!workspaceRoot) throw new Error('当前没有打开的工作区。');
     if (typeof payload !== 'string') throw new Error('工作区文件路径无效。');
     const path = await resolveWorkspaceFile(workspaceRoot, payload);
+    if (isPdfFile(path)) {
+      const paper = await readPaperFile(path);
+      rememberActiveFile(paper.path);
+      return { paper };
+    }
     const file = await readMarkdownFile(path);
     rememberActiveFile(path);
     watchActiveFile(file);
@@ -431,6 +503,7 @@ function createMenu() {
       label: '文件',
       submenu: [
         { label: '打开…', accelerator: 'CmdOrCtrl+O', click: () => sendMenu('open') },
+        { label: '打开 PDF 论文…', accelerator: 'CmdOrCtrl+Alt+P', click: () => sendMenu('openPaper') },
         { label: '打开文件夹…', accelerator: 'CmdOrCtrl+Shift+O', click: () => sendMenu('openFolder') },
         { label: '保存', accelerator: 'CmdOrCtrl+S', click: () => sendMenu('save') },
         { label: '另存为…', accelerator: 'CmdOrCtrl+Shift+S', click: () => sendMenu('saveAs') },
@@ -637,7 +710,9 @@ if (!lock) {
     await recoveryStore.init().catch(error => {
       console.error('Gather recovery store unavailable:', error);
     });
-    registerIpc(recoveryStore, workspaceSessionStore);
+    const annotationStore = new AnnotationStore(join(userData, 'paper-annotations.json'));
+    const readingStateStore = new ReadingStateStore(join(userData, 'paper-reading-state.json'));
+    registerIpc(recoveryStore, workspaceSessionStore, annotationStore, readingStateStore);
     createMenu();
     createWindow(await loadWindowState(windowStateStore), windowStateStore);
     app.on('activate', () => {

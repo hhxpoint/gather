@@ -12,9 +12,15 @@ function isWithin(root: string, candidate: string): boolean {
   return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
 }
 
-function isMarkdownFile(name: string): boolean {
+export type WorkspaceFileKind = 'markdown' | 'paper';
+
+function classifyFile(name: string): WorkspaceFileKind | null {
   const dot = name.lastIndexOf('.');
-  return dot > 0 && MARKDOWN_EXTENSIONS.has(name.slice(dot).toLowerCase());
+  if (dot <= 0) return null;
+  const extension = name.slice(dot).toLowerCase();
+  if (extension === '.pdf') return 'paper';
+  if (MARKDOWN_EXTENSIONS.has(extension)) return 'markdown';
+  return null;
 }
 
 /**
@@ -55,7 +61,9 @@ export async function listWorkspace(folderPath: string): Promise<Workspace> {
         await walk(join(directory, entry.name), [...parts, entry.name], depth + 1);
         continue;
       }
-      if (!entry.isFile() || !isMarkdownFile(entry.name)) continue;
+      if (!entry.isFile()) continue;
+      const kind = classifyFile(entry.name);
+      if (!kind) continue;
       if (files.length >= MAX_WORKSPACE_FILES) {
         truncated = true;
         return;
@@ -65,6 +73,7 @@ export async function listWorkspace(folderPath: string): Promise<Workspace> {
         path,
         relativePath: [...parts, entry.name].join('/'),
         name: entry.name,
+        kind,
       });
     }
   }

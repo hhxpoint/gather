@@ -87,6 +87,8 @@ export interface WorkspaceFile {
   /** POSIX-style path relative to the workspace root, used for display and IPC. */
   relativePath: string;
   name: string;
+  /** File kind so the UI can route .pdf files to the paper reader. */
+  kind: 'markdown' | 'paper';
 }
 
 export interface Workspace {

@@ -182,6 +182,7 @@ describe('workspace search limits', () => {
         path: join(outside, 'secret.md'),
         relativePath: '../outside/secret.md',
         name: 'secret.md',
+        kind: 'markdown',
       },
     ];
     const result = await searchWorkspaceFiles(root, files, {

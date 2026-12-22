@@ -15,9 +15,14 @@ import type {
   WorkspaceSearchOptions,
   WorkspaceSearchResult,
 } from '../shared/files';
+import type {
+  OpenedPaper,
+  PaperAnnotation,
+  PaperReadingState,
+} from '../shared/paper';
 
 const api = {
-  openFile: (): Promise<OpenedFile | null> => ipcRenderer.invoke('file:open'),
+  openFile: (): Promise<OpenedFile | { paper: OpenedPaper } | null> => ipcRenderer.invoke('file:open'),
   saveFile: (request: SaveRequest): Promise<SaveOutcome> =>
     ipcRenderer.invoke('file:save', request),
   saveFileAs: (request: SaveAsRequest): Promise<SaveOutcome | null> =>
@@ -28,9 +33,20 @@ const api = {
   refreshWorkspace: (): Promise<Workspace> => ipcRenderer.invoke('workspace:refresh'),
   searchWorkspace: (options: WorkspaceSearchOptions): Promise<WorkspaceSearchResult> =>
     ipcRenderer.invoke('workspace:search', options),
-  openWorkspaceFile: (relativePath: string): Promise<OpenedFile> =>
+  openWorkspaceFile: (relativePath: string): Promise<OpenedFile | { paper: OpenedPaper }> =>
     ipcRenderer.invoke('workspace:openFile', relativePath),
   closeWorkspace: (): Promise<boolean> => ipcRenderer.invoke('workspace:close'),
+  openPaper: (): Promise<OpenedPaper | null> => ipcRenderer.invoke('paper:open'),
+  openWorkspacePaper: (relativePath: string): Promise<OpenedPaper> =>
+    ipcRenderer.invoke('paper:openWorkspace', relativePath),
+  listAnnotations: (digest: string): Promise<PaperAnnotation[]> =>
+    ipcRenderer.invoke('paper:listAnnotations', digest),
+  saveAnnotations: (digest: string, annotations: PaperAnnotation[]): Promise<void> =>
+    ipcRenderer.invoke('paper:saveAnnotations', { digest, annotations }),
+  readReadingState: (digest: string): Promise<PaperReadingState | null> =>
+    ipcRenderer.invoke('paper:readReadingState', digest),
+  writeReadingState: (digest: string, state: PaperReadingState): Promise<void> =>
+    ipcRenderer.invoke('paper:writeReadingState', { digest, state }),
   exportDocument: (request: DocumentExportRequest): Promise<DocumentExportResult> =>
     ipcRenderer.invoke('document:export', request),
   resolveDocumentImage: (src: string): Promise<string | null> =>
@@ -86,3 +102,15 @@ export type {
   WorkspaceSearchOptions,
   WorkspaceSearchResult,
 } from '../shared/files';
+export type {
+  AnnotationFile,
+  OpenedPaper,
+  PaperAnnotation,
+  PaperDocumentInfo,
+  PaperFingerprint,
+  PaperMeta,
+  PaperOutlineEntry,
+  PaperReadingState,
+  PaperReference,
+  ReadingStateFile,
+} from '../shared/paper';
