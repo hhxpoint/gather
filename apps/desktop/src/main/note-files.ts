@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { LibraryError, type LibraryStore } from '@gather/core/library';
+import { LibraryError, type LibraryStore, type PaperRecord } from '@gather/core/library';
 import { replaceFileAtomicallySync } from './atomic-write';
 
 export interface NoteFilePayload {
@@ -12,6 +12,7 @@ export interface NoteFilePayload {
 }
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,96}$/;
+const NOTE_PLAIN_TEXT_LIMIT = 2_000_000;
 
 export function assertSafePaperId(paperId: string): string {
   if (typeof paperId !== 'string' || !SAFE_ID.test(paperId)) {
@@ -86,11 +87,21 @@ export function readPaperNote(store: LibraryStore, libraryRoot: string, requeste
   let noteVersion = paper.noteVersion;
   if (existsSync(path)) {
     const current = store.getPaper(paperId)!;
-    if (current.notePath !== path || current.noteMtimeMs === null || Math.abs(current.noteMtimeMs - mtimeMs) >= 2) {
-      noteVersion = syncIndex(store, paperId, path, markdownToPlainText(content), mtimeMs);
+    const plainText = markdownToPlainText(content);
+    if (hasExternalNoteChanges(current, path, plainText, mtimeMs)) {
+      noteVersion = syncIndex(store, paperId, path, plainText, mtimeMs);
     }
   }
   return { paperId, path, content, mtimeMs, noteVersion };
+}
+
+function hasExternalNoteChanges(paper: PaperRecord, path: string, plainText: string, mtimeMs: number): boolean {
+  return (
+    paper.notePath !== path
+    || paper.noteMtimeMs === null
+    || Math.abs(paper.noteMtimeMs - mtimeMs) >= 2
+    || plainText.slice(0, NOTE_PLAIN_TEXT_LIMIT) !== paper.notePlainText
+  );
 }
 
 export function writePaperNote(
@@ -106,16 +117,29 @@ export function writePaperNote(
   const paper = store.getPaper(paperId);
   if (!paper) throw new LibraryError('NOT_FOUND', '文献条目不存在。');
   const path = noteAbsPath(libraryRoot, paperId);
-  const disk = readDisk(path);
 
-  if (input.expectedNoteVersion !== undefined && paper.noteVersion !== input.expectedNoteVersion) {
-    throw new LibraryError('VERSION_CONFLICT', '这篇笔记已在另一个窗口或外部编辑器（如 Obsidian）中修改。', {
-      paperId,
-      path,
-      content: disk.content || paper.notePlainText,
-      mtimeMs: disk.mtimeMs,
-      noteVersion: paper.noteVersion,
-    });
+  let currentVersion = paper.noteVersion;
+  let currentContent = '';
+  let currentMtimeMs = 0;
+  if (input.expectedNoteVersion !== undefined) {
+    // Fold external disk edits into the index first so a stale expectedNoteVersion cannot overwrite them.
+    if (existsSync(path)) {
+      const synced = readPaperNote(store, libraryRoot, paperId);
+      currentVersion = synced.noteVersion;
+      currentContent = synced.content;
+      currentMtimeMs = synced.mtimeMs;
+    } else {
+      currentContent = paper.notePlainText;
+    }
+    if (currentVersion !== input.expectedNoteVersion) {
+      throw new LibraryError('VERSION_CONFLICT', '这篇笔记已在另一个窗口或外部编辑器（如 Obsidian）中修改。', {
+        paperId,
+        path,
+        content: currentContent || paper.notePlainText,
+        mtimeMs: currentMtimeMs,
+        noteVersion: currentVersion,
+      });
+    }
   }
 
   const mtimeMs = writeDisk(path, input.content);

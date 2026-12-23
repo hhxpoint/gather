@@ -27,7 +27,7 @@ Gather 是一个本地优先的文献阅读与管理工作台：用 SQLite（WAL
 | 版本 | 在哪里拿 | 包含什么 | 状态 |
 | --- | --- | --- | --- |
 | **v0.1.0**（公开安装包） | [GitHub Releases](https://github.com/hhxpoint/gather/releases/tag/v0.1.0) · [下载与校验](#下载与校验) | Markdown 写作工作台：工作区、查找替换、跨文稿搜索、实时预览、专注/阅读模式、崩溃恢复、冲突拒绝、A4 PDF / HTML 导出 | 已发布 Windows NSIS / 便携版与 Linux AppImage / deb；**未签名、无自动更新** |
-| **0.3.0**（文献工作台） | 本仓库源码构建（`main` 分支或 tag [`v0.3.0`](https://github.com/hhxpoint/gather/tree/v0.3.0)）· [构建与运行 0.3.0](#构建与运行-030) | 完整文献工作台：SQLite 文献库、多窗口单后端、流式 PDF 阅读器、批注/笔记/翻译/AI 伴读、查重与 GB/T 7714 引用，同时保留 0.1 的 Markdown 写作能力 | **尚未发布到 GitHub Releases**。tag `v0.3.0`（`39bceab`）是打标快照；`main` 另含本轮截图验收修掉的 16 处问题修复（见 [DEBUG_LOG P3-12 起](docs/DEBUG_LOG.md)） |
+| **0.3.0**（文献工作台） | 本仓库源码构建（`main` 分支或 tag [`v0.3.0`](https://github.com/hhxpoint/gather/tree/v0.3.0)）· [构建与运行 0.3.0](#构建与运行-030) | 完整文献工作台：SQLite 文献库、多窗口单后端、流式 PDF 阅读器、批注/笔记/翻译/AI 伴读、查重与 GB/T 7714 引用，同时保留 0.1 的 Markdown 写作能力 | **尚未发布到 GitHub Releases**。tag `v0.3.0`（`39bceab`）是打标快照；`main` 另含截图验收修掉的 16 处问题与外部笔记并发覆盖修复（见 [DEBUG_LOG P3-12 起](docs/DEBUG_LOG.md)） |
 
 本页所有 0.3.0 界面图均为 **0.3.0 Windows 构建的真实运行截图**（3200×2000 PNG，非设计稿），拍摄于隔离文献库 `D:\GatherShowcase\userdata`，库内是 12 篇公开 arXiv 论文（Attention Is All You Need、BERT、LoRA、GPT-3、RAG、DDPM、ViT、CLIP、CoT、DPO、LLaMA 等），不含任何私有文稿。文末另有 4 张标明摄于 0.1.0 的写作底座截图。
 
@@ -159,8 +159,8 @@ AI 设置与 Key 保护：设置页内置 **DeepSeek、OpenAI、SiliconFlow、Mo
 | 项目 | 结果 | 证据 / 说明 |
 | --- | --- | --- |
 | TypeScript 类型检查 | **通过（0 错误）** | `npm run typecheck` 依次检查 `core`、`paper-core`、`editor`、`desktop`、`cli` 共 5 个 tsconfig |
-| 单元测试 | **25 个测试文件全部通过；219 通过 + 2 跳过（共 221 项）** | `npm test`（Vitest，约 13s）；2 个跳过为 POSIX 只读目录测试在 Windows 上按预期跳过 |
-| GitHub Actions CI | **Ubuntu + Windows 矩阵运行中** | `.github/workflows/ci.yml`：Node 24，`npm ci` → `typecheck` → `test` → `build` → `cli doctor --json`（`ELECTRON_SKIP_BINARY_DOWNLOAD=1`） |
+| 单元测试 | **25 个测试文件全部通过；221 通过 + 2 跳过（共 223 项）** | `npm test`（Vitest）；2 个跳过为 POSIX 只读目录测试在 Windows 上按预期跳过 |
+| GitHub Actions CI | **Ubuntu + Windows 双平台矩阵** | [`ci.yml`](https://github.com/hhxpoint/gather/actions/workflows/ci.yml)：Node 24，`npm ci` → `typecheck` → `test` → `build` → `cli doctor --json`（`ELECTRON_SKIP_BINARY_DOWNLOAD=1`），最新结果见 Actions 运行记录 |
 | 真实 PDF E2E 与截图验收 | **已通过** | Playwright `_electron` 驱动真实 `Attention Is All You Need.pdf` 与 BERT 等 12 篇 arXiv PDF：导入 → 阅读 → 选区气泡 → 批注落库 → 跨页查找 → 笔记写入 → 深链回跳描框，全程 `--gather-user-data` 隔离 |
 | 划词翻译（Edge 引擎） | **已实测联网跑通** | 返回真实中文译文，右栏显示 `引擎：edge`、缓存命中标记与 `attention mechanism→注意力机制` 术语命中（见 `reader-translate.png`） |
 | 参考文献查库（`all-fields`） | **已实测跑通** | 修复 SQL 参数计数后，`查库` 正确把库内已有论文标为 `已在库中`；`all-fields` 有独立 SQLite 集成测试 |
@@ -264,7 +264,7 @@ npx electron-builder --publish never -c.electronDist="<仓库绝对路径>/node_
 
 ```bash
 npm run typecheck     # 5 个 tsconfig 的 tsc --noEmit
-npm test              # vitest run（25 个文件，221 项测试）
+npm test              # vitest run（25 个文件，223 项测试）
 npm run build         # 依次构建 desktop、site、cli
 node packages/cli/dist/cli.js doctor --json
 

@@ -843,6 +843,14 @@
 - **证据**：`npm run typecheck`（core、paper-core、editor、desktop、cli 五个 tsconfig）全部零错误通过。
 - **防回归**：调用全局 `fetch` 时参数类型直接从 `RequestInit` 索引取值，不手写跨 lib 容易漂移的 `BodyInit` 别名。
 
+### P3-28 外部笔记在 2ms mtime 窗口内修改被漏检，乐观锁放行过期写入
+
+- **现象**：`main` 上 `CI`（run [51392257249](https://github.com/hhxpoint/gather/actions/runs/51392257249)）的 `ubuntu-latest` 在 `main-services.test.ts:229` 偶发报 `expected 2 to be 3`（`readPaperNote` 已读到外部新文本，但 `noteVersion` 仍停在旧值），同源码在上一提交 CI 却全过。这不是纯测试抖动：外部编辑器在 2ms 内改动笔记时，FTS/搜索索引不更新，且迟到的自动保存带着旧 `expectedNoteVersion` 会直接覆盖磁盘上的外部修改。
+- **根因**：`readPaperNote` 把「外部是否改过」完全押在 `Math.abs(current.noteMtimeMs - mtimeMs) >= 2` 上，2ms 内的写入（或粗粒度时间戳文件系统）被当成「未变化」跳过 `syncIndex`；`writePaperNote` 做乐观锁判断前也不核对磁盘当前状态，只看数据库里尚未被刷新过的 `paper.noteVersion`。
+- **修复**：外部变更判断在 mtime 条件之外增加内容比对 `plainText.slice(0, 2_000_000) !== current.notePlainText`（与 `saveNoteIndex` 存储 `note_plain_text` 的截断长度一致），`readPaperNote` 返回新内容与匹配的新版本号并同步搜索索引；`writePaperNote` 在传入 `expectedNoteVersion` 时先通过 `readPaperNote` 把磁盘外部修改折进索引，再比对最新 `noteVersion`——过期写入抛 `VERSION_CONFLICT` 并回传最新磁盘内容与版本，用户在冲突横幅点「保留我的版本」时携带该最新版本号仍可正常覆盖保存。
+- **证据**：新增两个用 `utimesSync` 强制 mtime 差 `<2ms` 的确定性测试，在旧实现上稳定失败（分别报 `expected 2 to be 3` 与未抛 `LibraryError`），修复后 `main-services.test.ts` 连跑 5 次全过；`npm run typecheck` 5 个 tsconfig 0 错误，全量 `npm test` 25 文件 221 通过 + 2 跳过（共 223 项），`npm run build` 与 `cli doctor --json` 通过。
+- **防回归**：文件 mtime 只能当粗筛提示，不能作为内容是否变化或乐观锁是否安全的唯一依据；依赖乐观锁保护的写路径必须在锁检查前把外部文件状态并入索引。测时间窗口类竞态用 `utimesSync` 构造确定时间差，不靠 `sleep`。
+
 ---
 
 ## 维护约定

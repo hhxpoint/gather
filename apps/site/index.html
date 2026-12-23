@@ -157,8 +157,8 @@
         <dl class="facts-strip">
           <div class="fact-item">
             <dt class="fact-label">单元测试</dt>
-            <dd class="fact-num">219 <span class="fact-unit">通过</span></dd>
-            <dd class="fact-sub">25 个文件共 221 项，2 项 POSIX-only 在 Windows 跳过</dd>
+            <dd class="fact-num">221 <span class="fact-unit">通过</span></dd>
+            <dd class="fact-sub">25 个文件共 223 项，2 项 POSIX-only 在 Windows 跳过</dd>
           </div>
           <div class="fact-item">
             <dt class="fact-label">架构决策记录</dt>
@@ -882,7 +882,7 @@ sha256sum -c --ignore-missing SHA256SUMS.txt</code></pre>
               </div>
               <span class="release-badge release-badge-accent">未发布到 Releases</span>
             </div>
-            <p class="dl-desc">需要 Node.js ≥ 22.13（推荐 24）。分支 <code>main</code> 除 0.3.0 全部功能外，还包含截图验收阶段修复的 16 处问题（记录于 <code>DEBUG_LOG</code> P3-12 起）；tag <code>v0.3.0</code>（<code>39bceab</code>）为初始打标快照。</p>
+            <p class="dl-desc">需要 Node.js ≥ 22.13（推荐 24）。分支 <code>main</code> 除 0.3.0 全部功能外，还包含截图验收修复的 16 处问题与外部笔记并发覆盖修复（记录于 <code>DEBUG_LOG</code> P3-12 起）；tag <code>v0.3.0</code>（<code>39bceab</code>）为初始打标快照。</p>
 
             <div class="code-block">
               <div class="code-head"><span>1 · 拉取代码并启动桌面端</span><button type="button" class="copy-btn" data-copy-target="#clone-cmd"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>复制</span></button></div>
@@ -915,7 +915,7 @@ npx electron-builder --publish never -c.electronDist="C:/path/to/gather/node_mod
             <h3><span class="truth-bar" aria-hidden="true"></span>已在真实环境验证</h3>
             <ul class="truth-list">
               <li><code>npm run typecheck</code> 5 个 tsconfig 全部 0 错误通过。</li>
-              <li>单元测试 25 个文件 221 项中 <strong>219 通过、2 跳过</strong>（POSIX-only 在 Windows 跳过）。</li>
+              <li>单元测试 25 个文件 223 项中 <strong>221 通过、2 跳过</strong>（POSIX-only 在 Windows 跳过）。</li>
               <li>真实阅读器实拍 12 篇 arXiv 论文：分屏、缩略图、纸张三主题与夜间反相、页内查找 8 处命中。</li>
               <li>Edge 划词翻译返回中文译文并写入缓存，<code>attention mechanism</code> 命中术语表「注意力机制」。</li>
               <li>修复 <code>all-fields</code> SQL 参数数量不匹配后，BERT 参考文献查库正确显示「已在库中」。</li>

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LibraryError, LibraryStore } from '@gather/core/library';
@@ -236,6 +236,70 @@ describe('Markdown notes with optimistic locking and FTS sync', () => {
     expect(md).toContain('P.3');
     expect(md).toContain(`](${link})`);
     expect(md).toContain('> Attention maps');
+  });
+
+  it('detects rapid external edits within the 2ms mtime window and keeps version and search in sync', () => {
+    const root = tempDir();
+    const store = new LibraryStore({ libraryRoot: root });
+    stores.push(store);
+    const paper = store.createPaper({ title: 'Rapid External Note', authors: ['Tester'] });
+    const notePath = noteAbsPath(root, paper.id);
+
+    const saved = writePaperNote(store, root, paper.id, { content: '# 初稿\n\n注意力机制很关键。' });
+
+    writeFileSync(notePath, '外部快速补充：稀疏路由与残差连接\n', 'utf8');
+    utimesSync(notePath, new Date(saved.mtimeMs), new Date(saved.mtimeMs));
+    expect(Math.abs(statSync(notePath).mtimeMs - saved.mtimeMs)).toBeLessThan(2);
+
+    const external = readPaperNote(store, root, paper.id);
+    expect(external.content).toContain('稀疏路由');
+    expect(external.noteVersion).toBe(saved.noteVersion + 1);
+    expect(store.searchPapers({ query: '稀疏路由', scope: 'notes' }).total).toBe(1);
+
+    writeFileSync(notePath, '第二次快速修改：混合精度训练技巧\n', 'utf8');
+    utimesSync(notePath, new Date(external.mtimeMs + 1), new Date(external.mtimeMs + 1));
+    expect(Math.abs(statSync(notePath).mtimeMs - external.mtimeMs)).toBeLessThan(2);
+
+    const second = readPaperNote(store, root, paper.id);
+    expect(second.noteVersion).toBe(external.noteVersion + 1);
+    expect(store.searchPapers({ query: '混合精度训练技巧', scope: 'notes' }).total).toBe(1);
+    expect(store.searchPapers({ query: '稀疏路由', scope: 'notes' }).total).toBe(0);
+
+    const unchanged = readPaperNote(store, root, paper.id);
+    expect(unchanged.noteVersion).toBe(second.noteVersion);
+  });
+
+  it('blocks stale writes when an external disk edit lands before save, then allows explicit override', () => {
+    const root = tempDir();
+    const store = new LibraryStore({ libraryRoot: root });
+    stores.push(store);
+    const paper = store.createPaper({ title: 'Optimistic Lock Race', authors: ['Tester'] });
+    const notePath = noteAbsPath(root, paper.id);
+
+    const first = readPaperNote(store, root, paper.id);
+    const saved = writePaperNote(store, root, paper.id, { content: '窗口里的原稿。', expectedNoteVersion: first.noteVersion });
+
+    writeFileSync(notePath, 'Obsidian 抢先写入的防覆盖标记句\n', 'utf8');
+    utimesSync(notePath, new Date(saved.mtimeMs), new Date(saved.mtimeMs));
+    expect(Math.abs(statSync(notePath).mtimeMs - saved.mtimeMs)).toBeLessThan(2);
+
+    let caught: unknown;
+    try {
+      writePaperNote(store, root, paper.id, { content: '窗口迟到的自动保存', expectedNoteVersion: saved.noteVersion });
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toBeInstanceOf(LibraryError);
+    expect((caught as LibraryError).code).toBe('VERSION_CONFLICT');
+    const current = (caught as LibraryError).current as { content: string; noteVersion: number };
+    expect(current.content).toContain('防覆盖标记句');
+    expect(current.noteVersion).toBe(saved.noteVersion + 1);
+    expect(readFileSync(notePath, 'utf8')).toContain('防覆盖标记句');
+    expect(store.searchPapers({ query: '防覆盖标记句', scope: 'notes' }).total).toBe(1);
+
+    const kept = writePaperNote(store, root, paper.id, { content: '用户确认保留我的版本。', expectedNoteVersion: current.noteVersion });
+    expect(kept.noteVersion).toBe(current.noteVersion + 1);
+    expect(readFileSync(notePath, 'utf8')).toBe('用户确认保留我的版本。');
   });
 });
 
