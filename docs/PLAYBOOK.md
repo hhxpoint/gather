@@ -69,6 +69,11 @@ Workspace search worker (Node, no window, bounded scan)
 | `apps/desktop/renderer` | React UI、编辑状态、搜索面板、状态提示 | 直接 `require`、直接读绝对路径 |
 | `packages/cli` | `doctor/export/new` | 伪造 PDF/DOCX 能力 |
 | `apps/site` | 静态项目站 | 伪造下载或功能截图 |
+| `packages/paper-core` | 纯 TS 几何解析（token→行→栏→块→章节/图表/参考文献）与 xref 急救 | 依赖 DOM / Node / Electron |
+| `@gather/core/library` | SQLite 文献库内核（WAL、乐观锁、回收站、undo 批、FTS5、0.2 JSON 迁移），Node-only | 被渲染端运行时 import（渲染端只能 `import type`） |
+| `@gather/core/services` | 元数据多源、翻译、LLM 提示词、SSRF 校验，Node-only | 同上；渲染端只经 IPC 调用 |
+| `apps/desktop/renderer/reader` | pdf.js 会话、`RenderScheduler`、TextLayer 选区→页分数矩形、批注/查找/分屏、parse Web Worker | 直接读盘、直连外网、`terminate` 共享 worker |
+| `apps/desktop/renderer/store` | 标签、命令分发、快捷键解析、后台全文索引器 | 绕过 `shortcutRegistry` 另挂 `keydown` |
 
 核心不变量：
 
@@ -78,6 +83,32 @@ Workspace search worker (Node, no window, bounded scan)
 4. **未保存内容必须有恢复快照。** 崩溃恢复不是“以后再说”的附属功能。
 5. **外部副作用必须显式。** 外链只允许 http/https；图片预览限制在文稿目录；搜索不写文件。
 6. **所有边界都要有上限。** 文件大小、目录深度、结果数量、正则时间、导出图片预算。
+
+0.3.0 文献工作台新增的层与数据流：
+
+```text
+Renderer（sandbox）
+  │  contextBridge: window.gather.*  →  { ok: true, data } | { ok: false, error: { code, message, current? } }
+  │  gather-pdf://paper/<sha256>      →  主进程协议处理器按 HTTP Range 读盘（原始字节不经 IPC）
+  ▼
+Preload（只解包信封、按 channel 注册/移除 listener）
+  ▼
+Main（单实例锁；Map<webContents.id, BrowserWindow>；原生菜单/托盘；safeStorage）
+  ├─ LibraryStore（SQLite WAL + FTS5 + version 乐观锁 + undo 批 + onChange 广播 library:changed）
+  ├─ note-files（<libraryRoot>/notes/<paperId>.md；fs.watch 400ms 防抖；noteVersionsSeen 防自回声）
+  ├─ pdf-prepare（xref 急救副本 → <userData>/repaired-cache；侧车绑定源文件 size/mtime）
+  └─ services（Crossref/arXiv/S2/OpenAlex、翻译、LLM；所有出网经 SSRF 校验）
+Renderer 内部：reader/（共享 workerPort 的 pdf.js、并发 ≤2 的 RenderScheduler、跑 paper-core 的 parse Web Worker）
+              store/（标签/命令/快捷键/后台索引器；会话标签仅主窗口持久化）
+```
+
+7. **原始 PDF 字节不过 IPC。** 渲染端只拿 `gather-pdf://paper/<64 位十六进制摘要>`；URL 路径只接受摘要，query 只用于缓存穿透，不参与文件解析。
+8. **原文件永不修改。** 急救副本写在缓存目录；彻底删除不碰外链原文件，managed 文件先移入库内隔离区；`peekPreparedCache` 只在源文件 size/mtime 未变时返回副本。
+9. **写操作以 `event.sender.id` 为 `sourceWindowId`，不信渲染端传值；带 `version` 乐观锁，`VERSION_CONFLICT` 必须把 `current` 回给渲染端处理，绝不 last-write-wins。**
+10. **`gather.internal` 永不进 `shell.openExternal`。** `setWindowOpenHandler`、`will-navigate`、`shell:openExternal` 三处都先 `parseGatherDeepLink`，再 `safeExternalUrl`。
+11. **共享 pdf.js worker 全局只有一个。** 关闭文档/切标签只 `loadingTask.destroy()`，绝不 `worker.terminate()`。
+12. **页码三套约定不混用。** 记录与结构（`pageIndex`、`outline[].page`、`captions[].page`、`sections[].page`）为 0 基；`missingContentPages`、深链 `?page=`、AI 文本中的 `[p.X]` 为 1 基。
+13. **快捷键单一来源。** `SHORTCUT_DEFS` 注册表；`menuOwned` 五个由原生菜单加速键处理，其余菜单项不配 accelerator；菜单 `menu-action` 与 `keydown` 汇入同一个 `runCommand`。
 
 ## 3. 文件安全
 
@@ -323,6 +354,8 @@ POST pull request
 | 图标与发行 | #29–#34 / `efe8cd6` | 45140133948 | — | SVG 图标；Actions 构建 NSIS/portable/AppImage/deb；Linux scoped 名/路径修复；Release 45140138861 |
 | 下载页与记录 | #35–#39 / `7b380d1` | 45148678762 | 45148678830 | 真实资产/哈希上线；公网 LF 归一哈希；1440/390 无溢出；下载后上手指南 |
 | 0.1.0 正式版 | #41–#42 / `4ec3be4` | 45162824811 | 45162824716 | 版本/锁文件/CLI/Release 默认 tag 一并升级；About 与公开文档去阶段标签；正常 latest Release 45161110408 |
+| 0.2.0 论文阅读器 | 直推 `feat/paper-reader` / `2dd2055` | — | — | pdf.js 渲染、paper-core 几何解析、标注存储；P2 系列（DEBUG_LOG） |
+| 0.3.0 文献工作台 | 直推 `feat/paper-reader` / `39bceab`，tag `v0.3.0` | — | — | SQLite 内核 + JSON 迁移；多窗口单后端；`gather-pdf://` 流协议；渲染调度 rerun；pdfjs 5.4 兼容 Electron 38；Playwright `_electron` 隔离冒烟；P3 系列（DEBUG_LOG） |
 
 ### 8.4 关键故障索引
 
@@ -348,6 +381,19 @@ POST pull request
 | P1-36 | 下载页上线 | 公网 HTML CRLF 与本地不同；比较前按 LF 归一；链接存在不等于资产已下载 |
 | P1-37 | 下载后上手指南 | 下载页必须解释保存语义与恢复快照；桌面没有独立“新建”菜单时不要虚构 |
 | P1-38 | 0.1.0 门面与版本 | 只改 About 不够；版本、锁文件、Release、站点/README 必须一起收口；旧 preview 保留但 Latest 指向 0.1.0 |
+| P2-6 | 标注坐标系 | 页面分数坐标 + 内容 SHA-256 键；缩放无关 |
+| P2-7 | electron-builder 下载卡住 | 本机一律 `-c.electronDist` 指向 `node_modules/electron/dist` |
+| P3-1 | pdfjs-dist 与 Chromium 基线 | 6.x 依赖 Chrome 140 没有的 ES 方法；升级前 grep 是否自带 polyfill，并跑真实渲染 |
+| P3-2 | 根组件缺 Provider / StrictMode | Provider 要在入口包；一次性 IPC 消费不能假设 effect 只跑一次 |
+| P3-3 | `.app-root` 外壳丢失 | 布局 bug 先量 DOM 高度链；保留高度约束外壳 |
+| P3-4 | 隐藏挂载标签的可见性 | `display:none→flex` 没有 scroll 事件；`active` 翻转要主动重算 |
+| P3-5 | effect 在 `ref=null` 早退后不重跑 | 早退必须配"就绪依赖"（`pageSizes !== null`） |
+| P3-6 | 调度器运行中重复入队丢失 | 定义 rerun 语义，并使用最新闭包 |
+| P3-7 | Git Bash `/tmp` ≠ `%LOCALAPPDATA%\Temp` | 传路径前 `cygpath -w`；`--gather-user-data` 隔离冒烟数据 |
+| P3-8 | electron-builder 路径/语法/EBUSY | `electronDist` 用绝对路径；`--win portable`；串行打包 |
+| P3-9 | robocopy 与 `MSYS_NO_PATHCONV` | `/E` 与 `//E` 二选一；退出码 <8 即成功 |
+| P3-10 | 渲染端类型层批量修正 | 子目录 `shared/` 路径深度；React 19 `ReactNode` 显式导入；pdf.js 5/6 render 参数兼容 |
+| P3-11 | Playwright `_electron` E2E | 隔离 userData；隐藏标签先激活；选区前 `scrollIntoView`；多 y 重试 |
 
 ## 9. Windows / Linux 平台笔记
 
@@ -359,6 +405,11 @@ POST pull request
 - 文件系统 watcher 在 Windows 上可能有延迟/重复事件；最终用 SHA-256 确认。
 - Linux GUI、Fcitx5/IBus、X11/Wayland、AppImage/deb 尚未实际运行，不要写“Linux 已验证”。
 - `asar` 中 worker 路径、签名与自动更新仍未验证。
+- Git Bash 的 `/tmp` 可能映射到 `D:\TEMP\Temp` 而不是 `%LOCALAPPDATA%\Temp`；给 Windows 程序传路径前 `cygpath -w`，不要用 `/tmp` 推断 `%TEMP%`（P3-7）。
+- `MSYS_NO_PATHCONV=1` 与 `//E`、`//S` 这类双斜杠开关二选一；禁用转换后写 `/E`、`/S`（P3-9、P1-34 后续修正）。
+- electron-builder 的 `-c.electronDist` 用绝对路径（electron 可能被 hoist 到仓库根）；portable 目标写 `--win portable`；nsis 与 portable 串行跑，`EBUSY app.asar` 先确认无残留 builder 进程再重试（P3-8）。
+- electron 内置 Chromium 版本决定前端库的 ES 基线：Electron 38 = Chromium 140，缺 `Math.sumPrecise`、`Map.prototype.getOrInsertComputed`（P3-1）。
+- 每条 Bash 命令后 shell cwd 会重置；`export PATH` 与 `cd` 每次显式写；管道后取退出码用 `${PIPESTATUS[0]}`，`echo exit=$?` 读到的是 `head` 的。
 
 ## 10. 边界登记
 
@@ -378,6 +429,9 @@ POST pull request
 - 公网下载页链接到真实 Release 资产；1440/390 无溢出；HTML/CSS 与本地构建 LF 归一哈希一致。
 - 下载后上手指南覆盖 Windows/Linux 安装、首次打开、保存语义、快捷键、数据位置与卸载；站点三步引导链接到指南。
 - Gather 0.1.0 作为正常 latest Release 发布：Windows NSIS/portable、Linux AppImage/deb、SHA256SUMS；公网下载页与 QUICKSTART 指向 0.1.0 资产。
+- 0.3.0：SQLite 文献库（乐观锁冲突、回收站、undo、FTS5、JSON 迁移）与 `gather-pdf://` Range 协议、急救缓存 sidecar 绑定、IPC 信封/argv/目录扫描的单测（全仓 25 文件 218 通过，`tsc` 零错误）。
+- 0.3.0：真实 PDF（arXiv 1706.03762，15 页双栏）Playwright `_electron` E2E——argv 导入落库、三栏文库、阅读器 canvas 实绘 + TextLayer 229 span、拖选气泡创建高亮并落库、跨页查找 11 处高亮、笔记面板；console 零错误。
+- 0.3.0：Windows NSIS/portable 本地构建；安装前 robocopy 备份 `%APPDATA%\Gather`；`/S` 静默安装到 `%LOCALAPPDATA%\Programs\Gather`；注册表 `DisplayVersion=0.3.0`、桌面与开始菜单 `Gather.lnk`、exe FileVersion 0.3.0；安装版以真实数据首启零报错。
 
 ### 未验证
 
@@ -386,15 +440,16 @@ POST pull request
 - asar 安装包中的工具进程、dev server 下的 worker、Linux worker。
 - 干净 VM 安装/卸载、签名、自动更新、回滚。
 - 从 Release 重新下载四个大文件并安装：本机到 release-assets 网络限速/TLS 失败，只有 API digest 与清单核对，不能算运行时复核。
+- 0.3.0：联网元数据补全、翻译、OA PDF 下载、AI 真实模型调用（冒烟环境无代理出口，仅有单测与 SSRF 防护覆盖）。
+- 0.3.0：密码 PDF、损坏 xref「结构急救」的界面走查；多窗口并发编辑的乐观锁冲突横幅、托盘驻留与完全退出的 UI 走查；笔记被 Obsidian 等外部修改的冲突横幅实测；IME 下批注评论/笔记长测；500 页以上 PDF 的内存曲线；Linux 包未重新构建。
 
 ### 未实现
 
 - 最近工作区列表、单文件（无工作区）会话、滚动位置/光标恢复。
-- 阅读标注、段落/字符级同步、打印专用版式；全应用夜间主题。
 - 工作区树形折叠、新建/重命名/删除文件。
 - 跨文稿替换、搜索历史、包含/排除规则、流式结果。
 - DOCX、CLI PDF、图片缩放/平移、EXIF 方向。
-- AI/Ollama/BYOK/diff 审阅/RAG、云同步、多人协作。
+- AI diff 审阅/逐块接受拒绝、本地 RAG（0.3.0 已有 BYOK 流式问答与本地规则速览）、云同步、多人协作。
 - Tauri bake-off。
 
 ### 不要声称
@@ -405,6 +460,9 @@ POST pull request
 - “所有平台稳定”已验证。
 - “CI 绿”等于“GUI/IME/打印/文件对话框已通过”。
 - “看起来像”等于“截图真实”或“公网哈希一致”。
+- “0.3.0 已发布”已有；当前只有分支与 `v0.3.0` tag 推送，GitHub Release 仍是 0.1.0。
+- “AI 伴读已用真实模型验证”已有；只有提示词/消息持久化单测与本地规则速览。
+- “多窗口/密码 PDF/翻译面板已真机走查”已有；类型与单测覆盖，UI 长测未做。
 
 ## 11. 检查清单
 
@@ -420,6 +478,10 @@ POST pull request
 8. 是否需要 ADR？是否需要更新 README/VERIFICATION/ROADMAP？
 9. 是否有可复用的经验应写入本手册？
 10. CI 双平台、构建、Pages 与公网哈希是否闭环？未测项是否写明？
+11. 新引入的前端重库是否核对过 Electron 内置 Chromium 的 ES 基线（P3-1）？是否跑过真实渲染而不只是 tsc？
+12. 新 effect 里 `if (!ref.current) return` 是否配了就绪依赖（P3-5）？在 `display:none` 下挂载的视图激活时是否重算可见性（P3-4）？
+13. 新的按键去重任务队列是否定义了"运行中再次请求"的语义（P3-6）？
+14. 页码是 0 基还是 1 基？跨 IPC / 深链 / AI 文本时是否按不变量 12 换算？
 
 ### Bug 修复
 
@@ -488,10 +550,10 @@ POST pull request
 1. 最近工作区列表、单文件会话、滚动位置/光标恢复。
 2. 工作区树形折叠、新建/重命名/删除（需要明确确认、回收站与路径边界）。
 3. 搜索历史、包含/排除规则、跨文稿替换的审阅边界。
-4. 阅读标注、精确滚动同步、打印版式；全应用夜间主题。
+4. 精确段落/字符级滚动同步、打印版式；0.3.0 阅读器的人肉长时回归（多窗口、密码 PDF、急救 PDF、IME 批注）。
 5. IME 真机矩阵、200% 缩放/屏幕阅读器、5 MiB/10 万字符性能基线。
 6. 安装包签名、自动更新、干净 VM 安装/卸载；Linux 图形会话与多显示器窗口恢复。
-7. CLI PDF/DOCX、本地 AI/Ollama/BYOK/diff 审阅/RAG；Tauri bake-off。
+7. CLI PDF/DOCX、本地 AI 的 diff 审阅/逐块接受/RAG（0.3.0 已有 BYOK 问答与本地速览）；Tauri bake-off。
 
 主要风险：
 
@@ -500,5 +562,62 @@ POST pull request
 - 搜索/替换与大文件性能缺少长期基线。
 - 恢复快照未加密，依赖操作系统账户权限。
 - 安装包、签名、自动更新与商标/域名尚未清障。
+- 0.3.0 的联网能力（元数据、翻译、OA 下载、LLM）只在有代理出口的真实网络下做过有限验证，SSRF 防护有单测但真实重定向矩阵未跑。
+
+## 12. 0.3 文献工作台的经验模式
+
+具体故障见 [DEBUG_LOG](DEBUG_LOG.md) 的 P3 系列；这一节只写可迁移的方法。
+
+### 12.1 先核对运行时基线，再引入重依赖
+
+`npm install` 成功、`tsc` 通过、esbuild 能打包，都不能证明一个前端库能在 Electron 内置 Chromium 上运行。pdfjs-dist 6.5 在构建期完全正常，运行期才因 `Math.sumPrecise` 缺失而让 worker 静默失败（异常被 scheduler 的 `catch(() => undefined)` 吞掉，console 只有 warning）。做法：
+
+1. 查 Electron 版本对应的 Chromium 版本（Electron 38 → Chrome 140）。
+2. 对候选库 `grep` 近两年的 ES 提案方法名（`sumPrecise`、`getOrInsertComputed`、`fromAsync`、`Promise.try`、`RegExp.escape`），看是裸调用还是自带 polyfill。
+3. 在目标 Electron 上跑一次真实功能的 E2E，断言产物（canvas 像素尺寸、span 数），而不是只断言"没有抛错"。
+4. 自己写的调度器/队列不要 `catch(() => undefined)`：至少 `console.error` 并带上任务 key，否则排查时一片漆黑。
+
+### 12.2 React effect 的"就绪依赖"
+
+组件在加载态提前 return 另一棵 JSX 时，依赖 DOM ref 的 effect 会在首次提交时拿到 `null`。如果 effect 的依赖此后不再变化，监听器就永远不会注册——症状是"功能时有时无"或"完全没反应但没报错"。规则：
+
+- effect 内 `if (!ref.current) return;` 必须配一个会在元素出现后变化的依赖（如 `pageSizes !== null`、`ready`）。
+- `display:none` 宿主里挂载的视图，`clientHeight` 为 0；激活时不触发 `scroll`/`ResizeObserver` 之外的任何事件，所以"按视口计算"的 effect 要把 `active` 加进依赖并主动重算。
+- Provider 要在入口处包裹；一次性 IPC（main 侧读后即删）不要放在会被 StrictMode 双调用的 effect 里。
+
+### 12.3 键去重任务队列的 rerun 语义
+
+以 key 去重的调度器（同页同缩放只渲染一次）必须回答："job 正在跑时又来一个同 key 请求怎么办。"0.3.0 的答案是：记录 `rerunRequested` 与**最新的 start 闭包**，job settle 后若未被显式 `remove` 则重新入队；rerun 必须用最新闭包，因为旧闭包里的 `disposed` 已被 cleanup 置为 true。同时 `remove(key)` 要 cancel 进行中的 `RenderTask`，避免同一 canvas 被两个 render 任务同时写。
+
+### 12.4 pdf.js 5.x 与 6.x 的 API 差异速查
+
+| 能力 | 5.4.530（当前） | 6.5.438 |
+| --- | --- | --- |
+| `page.render` | 运行时需要 `canvasContext` | 类型要求 `canvas` |
+| 兼容写法 | `render({ canvas, canvasContext, viewport, transform })` 两版都接受 | 同左 |
+| 矩形转换 | 类型声明无 `convertToViewportRectangle`；用 `convertToViewportPoint(x1,y1)`/`(x2,y2)` 自己算 | 同 |
+| 文本层 | `new TextLayer({ textContentSource, container, viewport })`，`await render()`；容器需 `--scale-factor`/`--total-scale-factor`（TextLayer 也会自行设置） | 同 |
+| ES 基线 | 自带 `Math.sumPrecise` polyfill | 依赖更新的 Chromium |
+
+### 12.5 Electron 的 Playwright `_electron` E2E
+
+- 隔离：给应用加一个启动前 `app.setPath('userData', dir)` 的测试参数（这里是 `--gather-user-data=<dir>`），E2E 永远带它；安装版只做一次只读首启验收。
+- 启动：dev 构建 `electron.launch({ args: ['.', …], cwd: 'apps/desktop' })`；安装版 `executablePath` 指向 exe。`firstWindow()` 后立刻挂 `console`/`pageerror` 采集，结束前断言错误列表为空。
+- 驱动：会话恢复可能让某个标签成为激活标签，其他标签在 `display:none` 里且按需加载——先点标签再等元素；目标在视口外时先 `scrollIntoView` 再取 `boundingBox`，否则 `elementFromPoint` 为 none。
+- 选区：拖选起点必须落在文本 span 上（行间空隙不会选字），在多个 y 位置重试直到气泡出现；用 `locator.selectText()` 可以快速二分"文本层不可选"还是"鼠标事件没到"。
+- 断言选区内容要在 `page.screenshot()` 之前做。
+
+### 12.6 诊断顺序
+
+1. 先量，不猜：DOM 高度链（`clientHeight/display/overflow` 逐级打印）、`canvas.width/height`、`scrollWidth/clientWidth`、`elementFromPoint`。
+2. 再加探针：在可疑函数入口/各退出点 `console.info`，Playwright 采集后立刻删除；探针留在代码里是债。
+3. 二分定位：`selectText()` 证明文本层可选 → 问题在事件链；`[pageview] effect active=false` 证明问题在上游状态。
+4. 区分"代码 bug"与"环境误会"：P3-7 的 `/tmp` 映射让一个正确的功能看起来像坏的。怀疑代码前先核对路径、cwd、退出码（`${PIPESTATUS[0]}`）。
+
+### 12.7 安全边界在 E2E 里怎么证明
+
+- `gather.internal` 不进系统浏览器：main 侧三处拦截有单测；E2E 里点击笔记中的回跳链接应留在应用内（标签切换 + 页面脉冲），可在 Playwright 里监听 `app.evaluate` 的 `shell.openExternal` 调用计数。
+- API Key：只经 `ai:saveConfig` 走 `safeStorage`，`ai:config` 只返回 `hasApiKey`；E2E 不应能在任何 IPC 响应或 `localStorage` 里找到明文 Key。
+- 外部修改冲突：笔记面板在 `VERSION_CONFLICT` 时必须显示横幅而不是静默覆盖，断言横幅文案与「加载最新版本」行为。
 
 每一次新批次都应把新的失败、边界与验证方式写回 [DEBUG_LOG](DEBUG_LOG.md)、[VERIFICATION](VERIFICATION.md) 与本手册，而不是只留在对话或 PR 里。

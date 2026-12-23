@@ -1,6 +1,6 @@
 # Gather 调试与变更记录
 
-这份日志记录项目从早期骨架到 Gather 0.1.0 实际遇到的失败、根因、修复和证据。目的不是写流水账，而是让下一次遇到同类问题时能直接复用判断。文中的 Phase 0/1 是历史里程碑标签，当前产品版本是 `0.1.0`。
+这份日志记录项目从早期骨架到 Gather 0.1.0 实际遇到的失败、根因、修复和证据。目的不是写流水账，而是让下一次遇到同类问题时能直接复用判断。文中的 Phase 0/1 是历史里程碑标签；之后 P2 批次对应 0.2.0 论文阅读器，P3 批次对应 **0.3.0 文献工作台**（当前产品版本）。
 
 规则：
 
@@ -472,6 +472,7 @@
   - 图标：exe 关联图标 32×32 提取成功；窗口标题栏显示新图标；`resources/icon.png` 598,018 bytes。
   - 站点 favicon 已进入 `apps/site/dist/assets`；Release workflow YAML 通过解析。后续执行时暴露了 Linux scoped 包名与 deb 输出路径问题，见 P1-35；最终运行 45140138861 成功。
 - **防回归**：图标必须从 SVG 重生成并检查小尺寸；安装包必须在 Release 附带 SHA256SUMS；静默安装 QA 不能用 Git Bash 直接传 `/S`；unsigned 不得写成签名发布。
+- **后续修正（2026-12-23，P3 批次）**：Git Bash 下前置 `MSYS_NO_PATHCONV=1` 后直接传 `/S` 可以真正静默（`Gather-Setup-0.3.0.exe /S` exit 0、无安装选项弹窗、注册表 `DisplayVersion=0.3.0`）。原结论"不能用 Git Bash 传 `/S`"只适用于未禁用 MSYS 路径转换的情况；两种写法都保留，PowerShell `Start-Process` 仍是跨 shell 最稳的方式。
 
 ### P1-35 Release 工作流：scoped 包名、deb 输出路径与文件名收口
 
@@ -620,6 +621,98 @@
 - **证据**：`release/win-unpacked/Gather.exe` 210,189,312 B，VersionInfo ProductName=Gather / ProductVersion=0.2.0.0 / FileVersion=0.2.0；`app.asar` 90,029,188 B；`asar list` 确认 `\out\renderer\assets\pdf.worker.min-CIqJB0yW.mjs`（1,271,915 B）与 116 个渲染资产均在包内。
 - **排障教训**：`npx asar list ... | grep "pdf.worker"` 在 Git Bash 下返回 0 命中，但 Python 读取清单文件能看到 7 条——是 grep 对 asar 输出的编码/管道问题，**不是**资产缺失。判断资产是否入包要用 `asar list` 落盘后由 Python 解析，不要只信一条 grep。
 - **防回归**：本机 `dist` 一律带 `-c.electronDist` 指向 `node_modules/electron/dist`；CI 不受影响（runner 可直连 GitHub）。不要把 `electronDist` 写死进 `package.json` 的 `build` 字段——那是相对 CI runner 不存在的路径；需要时用命令行覆盖。
+---
+
+## P3 · 0.3.0 文献工作台（2026-12-23，分支 `feat/paper-reader` → `39bceab`，tag `v0.3.0`）
+
+本批次把 0.2 的 Markdown 工作台升级为 SQLite 文献库 + 多窗口后端 + 流式 PDF 阅读器。以下只记录实际发生、实际排查并修复的故障；验证矩阵见 [VERIFICATION](VERIFICATION.md) 的 0.3.0 章节。
+
+### P3-1 pdfjs-dist 6.5 在 Electron 38 上运行时报 `Math.sumPrecise` / `getOrInsertComputed is not a function`
+
+- **现象**：阅读器打开后 canvas 空白、`.textLayer` 0 个 span；console 持续 `[warning] TypeError: Math.sumPrecise is not a function` 与 `s.getOrInsertComputed is not a function`（主线程与 worker 都有）。
+- **根因**：pdfjs-dist 6.5.438（以及试过的 5.7.284）直接调用 `Map.prototype.getOrInsertComputed`、`Math.sumPrecise` 等 ES 提案方法；Electron 38.8.6 内置 Chromium 140 尚未实现，worker 内的异常无法从外部 polyfill。0.2.0 时代"阅读器只渲染前两页"的现象与此同源。
+- **修复**：`npm i pdfjs-dist@5.4.530 -w apps/desktop`。5.4.530 的 `build/pdf.mjs` 与 `pdf.worker.mjs` 自带 `if (Math.sumPrecise !== "function") Math.sumPrecise = function…` polyfill（`pdf.mjs` 925–926 行），且不使用 `getOrInsertComputed`。
+- **证据**：`grep -c "sumPrecise\|getOrInsertComputed"`——6.5 与 5.7 命中的是裸调用，5.4.530 命中的是 polyfill；降级后 E2E：`canvas` 612×792 实绘、`.textLayer span` 229 个、console 零 warning。
+- **防回归**：升级 pdfjs-dist 前先 `grep -n "sumPrecise\|getOrInsertComputed\|fromAsync\|\.at(" node_modules/pdfjs-dist/build/pdf.mjs pdf.worker.mjs`，确认是 polyfill 还是裸调用；合入前在 Electron 内置 Chromium 上跑一次真实渲染 E2E，不以"类型检查通过"为准。
+
+### P3-2 渲染端根组件缺少 Provider，`#root` 为空
+
+- **现象**：Playwright 首窗 `document.body.innerHTML` 只有空 `<div id="root">`，`[pageerror] Error: WorkspaceProvider missing`。
+- **根因**：重写 `App.tsx` 后 `AppShell` 直接 `useWorkspace()`，但 `main.tsx` 仍渲染裸 `<App />`。
+- **修复**：`main.tsx` 用 `<WorkspaceProvider><App /></WorkspaceProvider>` 包裹；同时移除 `React.StrictMode`——dev 下 effect 双调用会让 `app:bootstrap` 的 `initialOpen` 被消费两次（main 侧读后即删），第二次拿到空列表。
+- **证据**：修复后 `waitForSelector('.lib-view')` 通过，标签栏与文库渲染。
+- **防回归**：新增 Context Provider 时同步检查挂载入口；"一次性 IPC 消费"型 effect 不能假设只运行一次，或确保生产构建无 StrictMode。
+
+### P3-3 应用外壳 `.app-root` 丢失，布局高度链断裂
+
+- **现象**：同一构建两次冒烟分别出现 `.pdf-scroll` `clientHeight=0`（页面永不渲染）与撑到 12144px（整页无滚动、底部被裁）。
+- **根因**：重写 `App.tsx` 时返回 Fragment，漏掉 `<div className="app-root">`（`height:100%; display:flex; flex-direction:column`）。`.tab-content{flex:1;min-height:0}` 与 `.pdf-scroll{flex:1}` 失去高度约束。
+- **诊断**：Playwright `evaluate` 从 `.pdf-scroll` 向上逐级打印 `clientHeight/display/overflow`：`tab-content` 12199、`reader-view` 12199、`#root` 835——链里没有 `.app-root`。
+- **修复**：`AppShell` 外层恢复 `.app-root`。
+- **证据**：修复后 `.pdf-scroll` 高 735 / `clientWidth` 805，页面按视口渲染并可滚动。
+- **防回归**：布局类 bug 先量 DOM 高度链再改 CSS；重构根组件时保留高度约束外壳。
+
+### P3-4 隐藏挂载的标签激活后可见页集合为空
+
+- **现象**：导入后双击打开阅读器，canvas 停在 300×150；探针 `[reader] onScroll active= [] of 15 st= 0 vh= 0`。
+- **根因**：阅读器标签在 `display:none` 宿主里挂载时 `clientHeight=0`，初始可见性计算得到空集；之后标签激活（display 切换）不产生 `scroll` 事件，`onScroll` 不再被触发。
+- **修复**：可见性 effect 的依赖加 `active`，`active` 翻转时主动调用 `onScroll()`（幂等）。
+- **证据**：修复后 `canvasAttr 612x792`、`spans 229`。
+- **防回归**：任何"按视口计算"的逻辑都要在容器由隐藏变可见时重跑，不能只依赖 `scroll`/`ResizeObserver`。
+
+### P3-5 effect 在加载态 `ref.current === null` 早退后永不重跑
+
+- **现象**：拖选文字不弹批注气泡（`window.mouseup` 处理器从未执行，`[sel]` 探针无输出）；右栏打开后出现横向滚动条（`.pdf-pages` 宽停在初值 900px，ResizeObserver 从未注册）；Ctrl+滚轮缩放失效。
+- **根因**：组件在 `loading` 分支提前 return 的 JSX 里没有 `.pdf-scroll`，effect 首次运行时 `scrollRef.current === null` 直接 return；而这些 effect 的依赖只有 `[areaMode]`/`[containerWidth]`/`[zoom]`，加载完成后都不变，监听器永远没注册。
+- **修复**：三处 effect（mouseup 选区、ResizeObserver、Ctrl+滚轮）的依赖加入就绪标志 `pageSizes !== null`。
+- **证据**：修复后拖选出现气泡并可创建高亮；`scrollMetrics` `sw=cw=805`。
+- **防回归**：effect 里 `if (!ref.current) return` 必须配一个会在元素出现后变化的依赖；code review 时专门搜索这种早退模式。
+
+### P3-6 渲染调度器"运行中重复入队被丢弃"的竞态
+
+- **现象**：页面渲染时灵时不灵——同一构建一次 229 span，一次 canvas 从未绘制（`canvasAttr 300x150`）。
+- **根因**：`RenderScheduler.enqueue` 对已存在的 key 直接返回。若旧 job 已 started，随后因 `active` 抖动被 cancel，而新请求在旧 job 结束前到达并被忽略；旧 job 结束后没有人再入队。
+- **修复**：enqueue 遇到 started 的 job 时记录 `rerunRequested` 与**最新的 `start` 闭包**；job settle 后若被请求过 rerun 且未被 `remove`，重置 `flag`/`started` 重新入队。rerun 必须使用最新闭包——旧闭包里的 `disposed` 已为 true，复用会立即退出。
+- **证据**：修复后多次全新 userData 冒烟均 `spans 229`。
+- **防回归**：按键去重的任务调度器必须定义"运行中再次请求"的语义；闭包型任务要保存最新版本而不是首个版本。
+
+### P3-7 "首启 argv PDF 未导入"是误判——Git Bash 的 `/tmp` 不是 `%LOCALAPPDATA%\Temp`
+
+- **现象**：传给 Electron 的样本路径 `ls` 可见，`papers` 表却为空；`extractPdfPathsFromArgv` 探针对 dev/prod 都返回 `[]`。
+- **根因**：本机 Git Bash 的 `/tmp` 映射到 `D:\TEMP\Temp`（`cygpath -w /tmp`），而命令行传的是 `C:\Users\…\AppData\Local\Temp\…`——文件根本不在那里，`statSync` 失败被当作非 PDF 跳过。代码没有 bug；一开始还误判为"首启不处理 argv"，读完 `whenReady` 才确认 `cliPdfs` 逻辑一直存在。
+- **修复**：把样本复制到真实 Windows 路径后重跑，导入成功。
+- **证据**：`papers` 表出现记录，`page_count` 随后由后台解析回填。
+- **防回归**：Git Bash 下给 Windows 程序传路径前先 `cygpath -w` 核对，不要用 `/tmp` 推断 `%TEMP%`。顺带确认本次新增的 `--gather-user-data=<dir>`（启动前 `app.setPath('userData')`）可以把冒烟数据与真实 `%APPDATA%\Gather` 完全隔离——诊断时一度以为它没生效，其实是我 `ls` 错了目录。
+
+### P3-8 electron-builder：electronDist 路径、portable 语法与 EBUSY
+
+- **现象**：`-c.electronDist=node_modules/electron/dist` 报 "The specified electronDist does not exist"；`--portable` 报 `Unknown argument: portable`；重跑报 `EBUSY: resource busy or locked, unlink …\win-unpacked\resources\app.asar`。
+- **根因/修复**：electron 被 npm hoist 到仓库根 `node_modules/electron/dist`，且相对路径按 `apps/desktop` 解析 → 改用绝对路径；portable 目标要写成 `--win portable`；EBUSY 来自上一轮被超时中断的 builder 残留/索引锁，确认无 `electron`/`app-builder` 进程后直接重跑成功。
+- **证据**：`Gather-Setup-0.3.0.exe` 119 MB、`Gather-Portable-0.3.0.exe` 106 MB，`SHA256SUMS.txt` 已更新。
+- **防回归**：本机打包固定为 `npx electron-builder --publish never -c.electronDist="<仓库绝对路径>\node_modules\electron\dist"`；nsis 与 portable 串行跑，不并发写同一 `release/`。
+
+### P3-9 robocopy 在 `MSYS_NO_PATHCONV=1` 下的开关写法
+
+- **现象**：`MSYS_NO_PATHCONV=1 robocopy src dst //E …` exit 16，备份目录为空。
+- **根因**：禁用 MSYS 路径转换后 `//E` 原样传给 robocopy（无效开关）。`//E` 写法只适用于未设 `MSYS_NO_PATHCONV` 的场景。
+- **修复**：`MSYS_NO_PATHCONV=1 robocopy "<win 源>" "<win 目标>" /E /NFL /NDL /NJH /NP`，exit 1（有文件被复制）即成功。
+- **证据**：安装前备份 `%APPDATA%\Gather` → `Documents\Gather-backups\appdata-20261223-191732`，1.8 MB、18 项。
+- **防回归**：`MSYS_NO_PATHCONV=1` 与 `//X` 二选一，不要同时用；robocopy 退出码 <8 均为成功。
+
+### P3-10 渲染端类型层批量修正（tsc 清零前的 70+ 错误）
+
+- **根因汇总**：子目录文件用 `'../../shared/ipc'`（少一层，解析到不存在的 `src/renderer/shared`）；React 19 下 `ReactNode` 不是全局命名空间；`lucide-react` 没有 `Spinner`/`LibraryPlus`/`MessageSquareNote`；pdf.js 5.x 与 6.x 的 `RenderParameters` 不同（6.x 要求 `canvas`，5.x 运行时需要 `canvasContext`）；`PageViewport.convertToViewportRectangle` 在 5.4/5.7 类型声明中不存在；`RectFraction`/`Snippet`/`SortField`/`AnnotationKind` 未在 `shared/ipc.ts` 再导出；`AiConversationSummary` 的键是 `conversationId` 不是 `id`。
+- **修复**：sed 批量 `'../../shared/` → `'../../../shared/`；首行统一 `import type { ReactNode } from 'react'`；`page.render({ canvas, canvasContext, viewport, transform })` 两版兼容；用 `convertToViewportPoint` 转两个角点算矩形；补 re-export；图标改名；字段名按 `library-store.ts` 核对。
+- **证据**：`npx tsc --noEmit -p apps/desktop/tsconfig.json` exit 0。
+- **防回归**：新建渲染端子目录时按目录深度核对 `shared/` 路径；跨包类型一律经 `shared/ipc.ts` 再导出；前端依赖升级后先跑 tsc 再跑真实窗口。
+
+### P3-11 Playwright `_electron` 驱动 Electron 的 E2E 套路与坑
+
+- **做法**：`electron.launch({ args: ['.', '--gather-user-data=<temp>', '<pdf>'], cwd: 'apps/desktop' })`，或安装版验收用 `executablePath` 指向 `Gather.exe`；`firstWindow()` 后监听 `console`/`pageerror`，用 `waitForSelector('.lib-view')` 判启动。
+- **踩坑**：会话恢复会让阅读器标签成为激活标签，文库列表在 `display:none` 宿主里且按需加载 → 等待 `.row` 要先点「文库」标签或用 `state:'attached'`；目标页在视口外时 `boundingBox` 坐标 `elementFromPoint` 返回 `none`，要先 `scrollIntoView` 再取坐标；拖选起点落在行间空隙不会产生选区，要在多个 y 位置重试直到 `.selection-bubble` 出现；`locator.selectText()` 可用来二分"文本层不可选"还是"鼠标事件没到"。
+- **证据**：导入 → 阅读 → 气泡 → 批注落库 → 跨页查找 1/11 → 笔记面板，全链路截图保存在本机 Temp。
+- **防回归**：E2E 一律带 `--gather-user-data` 隔离，绝不驱动真实 `%APPDATA%\Gather`；只在最后用安装版 exe 做一次只读首启验收。
+
 ---
 
 ## 维护约定

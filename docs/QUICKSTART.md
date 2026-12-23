@@ -2,7 +2,9 @@
 
 这份指南面向第一次下载 Gather 的人。应用不需要账号，打开文稿不需要联网；Markdown 文件始终留在你选择的本地文件夹。
 
-当前版本是 [`v0.1.0`](https://github.com/hhxpoint/gather/releases/tag/v0.1.0) 未签名正式版。Windows 安装器可能触发 SmartScreen；Linux 图形会话、IME 与字体回退尚未实测。遇到问题请附系统版本与终端输出。
+当前公开版本是 [`v0.1.0`](https://github.com/hhxpoint/gather/releases/tag/v0.1.0) 未签名正式版。Windows 安装器可能触发 SmartScreen；Linux 图形会话、IME 与字体回退尚未实测。遇到问题请附系统版本与终端输出。
+
+> **0.3.0 文献工作台**已推送至分支 `feat/paper-reader` 与 tag `v0.3.0`，但尚未发布到 GitHub Releases。第 1–8 节面向 0.1.0 的写作工作台；从源码构建 0.3.0 后的文献库与 PDF 阅读器用法见第 9 节。
 
 ## 1. 选择并校验下载
 
@@ -122,3 +124,55 @@ sudo apt install ./Gather-0.1.0-linux-amd64.deb
 - Linux AppImage/deb 已构建并上传，但尚未在 Linux 图形会话、IME、字体回退与 200% 缩放下验收。
 - 桌面端仍缺少阅读标注、精确段落/字符同步、打印专用版式、工作区树形新建/重命名/删除、跨文稿替换和 AI/RAG/DOCX。
 - 详细验证证据与未验证项见 [VERIFICATION](VERIFICATION.md)；崩溃恢复、冲突拒绝与导出实现见 [README](../README.md) 与 [ADR](adr/)。
+
+## 9. 0.3.0 文献工作台（源码构建）
+
+0.3.0 把 Gather 升级为文献阅读与管理工具：SQLite 文献库、多窗口、流式 PDF 阅读器、批注/笔记/翻译/AI。第 1–8 节的写作能力仍是底层（笔记就是 Markdown）。**下面的快捷键与界面只在 0.3.0 构建中存在**，公开 Release 仍是 0.1.0。
+
+### 构建
+
+```bash
+git clone https://github.com/hhxpoint/gather.git && cd gather
+git checkout v0.3.0
+npm ci
+npm run build -w @gather/desktop        # electron-vite build
+npx electron apps/desktop                # 开发运行，数据在 %APPDATA%\Gather
+```
+
+打包 Windows 安装版：`cd apps/desktop && npx electron-builder --publish never -c.electronDist="<仓库绝对路径>/node_modules/electron/dist"`（本机避免重新下载 Electron；产物在 `apps/desktop/release/`，见 DEBUG_LOG P2-7/P3-8）。
+
+### 第一次打开
+
+- 首启会在 `%APPDATA%\Gather\library\` 建 `gather.sqlite`、`files/`、`notes/`。如果目录里有 0.2 的 JSON 数据，会自动迁移并显示"已从旧版数据完成迁移"横幅，原数据有备份。
+- 界面是三个标签页体系：固定的「文库」标签 + 每篇文献一个阅读标签 + 「设置」标签；`Ctrl+T` 再开一个文库标签，`Ctrl+W` 关闭，`Ctrl+Shift+T` 重开刚关的，`Ctrl+Tab` 切换。
+- 再次双击 exe、`Ctrl+N`、`Ctrl+Shift+N` 都会**新开一个独立窗口**共享同一文献库；关闭主窗口会驻留托盘，托盘菜单「完全退出」才真正退出。
+
+### 导入文献
+
+| 方式 | 操作 |
+| --- | --- |
+| 拖拽 | 把 `.pdf` 拖进任意窗口，松开即导入（可在设置里切换"管理=复制进库 / 链接=保留原位置"） |
+| 文件 / 文件夹 | 右上角「添加文献」或 `文件` 菜单 |
+| DOI / arXiv / 标题 | 「添加文献 → DOI / arXiv / 标题」，检索候选后一键入库，可勾选自动下载开放获取 PDF |
+| BibTeX / RIS / CSL JSON | 「添加文献 → BibTeX / RIS / CSL」，粘贴或从文件导入 |
+| 命令行 | `Gather.exe path\to\a.pdf` 首次启动会直接导入并打开 |
+
+导入时读取 PDF 元数据并在后台联网补全标题/作者/摘要（Crossref/arXiv/Semantic Scholar/OpenAlex，可在设置关闭）；手动编辑过的字段不会被自动覆盖。全文索引在空闲时后台进行，状态栏显示进度，可取消。
+
+### 阅读
+
+- 选中文字弹出气泡：7 种颜色、高亮（`Alt+1`）/下划线（`Alt+2`）/便签（`Alt+3`），可写评论，「加入笔记」会把摘录与回跳链接写进笔记；`Alt+4` 框选区域并自动提取文字。跨页选区会按页分别生成批注；删除一条批注后可在底部提示条里撤销。
+- `Ctrl+F` 页内查找（跨页命中高亮，`Enter`/`Shift+Enter` 上一处/下一处）；`Ctrl+滚轮` 以光标为锚缩放；`[` / `]` 开关左侧目录栏与右侧笔记栏。
+- 左栏：原生目录与智能目录可切换、页面缩略图、图表标题、参考文献（每条可一键入库）。
+- 右栏：批注列表（按页分组、筛选、定位、删除）、笔记、翻译、AI 伴读。
+- 选中文献后 `Ctrl+Enter` 向右分屏对照阅读，分屏顶部可开启同步滚动/同步缩放。
+- `T` 翻译选中文字；气泡里的「解释」会带着选文打开 AI 伴读（需在设置配置 API Key 或 Ollama；未配置时显示本地规则速览）。
+- 纸张主题（白纸/暖黄/羊皮纸/夜间）与阅读位置会自动保存；损坏 xref 的 PDF 会以急救副本打开并提示，原文件不会被修改。
+
+### 文献库与引用
+
+- 左栏智能视图（全部/星标/未读/最近/未分类/回收站）、集合树（右键新建/重命名/删除，拖拽条目归类）、标签 AND/OR 筛选；`Ctrl+B` 折叠左栏。
+- 列表支持 `Shift`/`Ctrl` 多选、方向键移动、`Space` 开关右侧详情、`Enter` 打开、`Delete` 移入回收站（可撤销）。
+- `Ctrl+Shift+C` 复制书目引用，`Ctrl+Shift+A` 复制文内引用（样式在设置/详情栏选择：GB/T 7714、APA、IEEE）；详情栏「引用与导出」或 `文件 → 导出所选` 可导出 BibTeX/RIS/CSL JSON。
+- `Ctrl+K` 快速打开论文或执行命令（输入 `>` 查看命令）；`Ctrl+Shift+F` 聚焦文库搜索（范围可选全文/笔记/标签，全文命中会在条目下方显示页码与摘要）。
+- `Ctrl+,` 打开设置，`?` 查看全部快捷键。

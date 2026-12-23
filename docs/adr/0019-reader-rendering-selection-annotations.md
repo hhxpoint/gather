@@ -11,8 +11,11 @@
 
 ### One pdf.js worker for the lifetime of the renderer
 
+- `pdfjs-dist` is pinned to **5.4.530**, not 6.x. pdfjs-dist 6.5 (and 5.7) call `Math.sumPrecise` and `Map.prototype.getOrInsertComputed` directly; Electron 38 ships Chromium 140, which implements neither, so the worker fails at runtime while `tsc` and bundling stay green. 5.4.530 ships its own `Math.sumPrecise` polyfill and never uses `getOrInsertComputed`. Any future bump must be validated by a real render E2E on the target Electron, not by type checks (DEBUG_LOG P3-1).
 - `GlobalWorkerOptions.workerPort` is initialised once with `new Worker(workerUrl, { type: 'module' })` (`?url` import resolved by Vite). Closing a tab or switching papers calls `loadingTask.destroy()` and cancels outstanding `RenderTask` instances, never `worker.terminate()`.
-- Documents load from `gather-pdf://paper/<digest>` (ADR 0018), letting pdf.js issue HTTP `Range` requests instead of transferring whole files over IPC. `isEvalSupported: false` disables embedded PDF JavaScript.
+- Documents load from `gather-pdf://paper/<digest>` (ADR 0018), letting pdf.js issue HTTP `Range` requests instead of transferring whole files over IPC. Embedded PDF JavaScript is not executed (pdf.js 5.x no longer exposes `isEvalSupported`; evaluation is disabled by default).
+- `page.render` passes both `canvas` and `canvasContext` so the call is valid for 5.x (needs the context at runtime) and 6.x (types require the canvas). Link rectangles are computed with `viewport.convertToViewportPoint` on two corners because `convertToViewportRectangle` is absent from the 5.4/5.7 type declarations.
+- The render scheduler keys jobs by `(paper, page, zoom)`, allows at most 2 in flight, and remembers a re-request that arrives while a job is running; after the job settles it is restarted with the latest `start` closure (DEBUG_LOG P3-6). Visibility is recomputed whenever the pane becomes `active`, because a tab mounted inside a `display:none` host has `clientHeight = 0` and receives no scroll event when shown (P3-4).
 - Password-protected PDFs use `loadingTask.onPassword` to prompt inside the page; passwords live only in renderer memory and are never persisted or logged. `PasswordResponses.INCORRECT_PASSWORD` re-prompts inline without destroying the task.
 
 ### Layout, viewport-anchored zoom and bounded rendering
