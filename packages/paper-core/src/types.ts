@@ -19,6 +19,10 @@ export interface TextToken extends BBox {
   fontName: string;
   /** True when the token ends with a PDF EOL marker. */
   hasEOL: boolean;
+  /** True when the glyph advance direction is not near-horizontal (>~14°). */
+  rotated?: boolean;
+  /** True when font information indicates a bold/semibold face. */
+  bold?: boolean;
 }
 
 export interface Line extends BBox {
@@ -28,6 +32,8 @@ export interface Line extends BBox {
   fontSize: number;
   /** Median x-centre of the line, used for column clustering. */
   centerX: number;
+  /** Share of characters in bold fonts (0..1) when font flags are known. */
+  boldShare?: number;
 }
 
 export interface Block extends BBox {

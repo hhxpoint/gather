@@ -6,7 +6,7 @@ export default defineConfig({
   main: {
     // @gather/core is TypeScript source in this workspace, so bundle it into
     // the main process instead of asking Node to resolve its .ts entry.
-    plugins: [externalizeDepsPlugin({ exclude: ['@gather/core'] })],
+    plugins: [externalizeDepsPlugin({ exclude: ['@gather/core', '@gather/paper-core'] })],
     build: {
       rollupOptions: {
         input: {

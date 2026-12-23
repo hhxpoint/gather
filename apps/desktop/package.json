@@ -1,8 +1,8 @@
 {
   "name": "@gather/desktop",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "Gather desktop workspace",
+  "description": "Gather 文献阅读与管理工作台",
   "author": "Gather contributors",
   "license": "AGPL-3.0-only",
   "main": "./out/main/index.js",
@@ -15,14 +15,14 @@
     "dist": "electron-vite build && electron-builder --publish never"
   },
   "dependencies": {
-    "@gather/core": "0.2.0",
-    "@gather/editor": "0.2.0",
+    "@gather/core": "0.3.0",
+    "@gather/editor": "0.3.0",
+    "@gather/paper-core": "0.3.0",
     "lucide-react": "^1.31.0",
-    "pdfjs-dist": "^6.5.438",
+    "pdfjs-dist": "^5.4.530",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "scheduler": "^0.28.0",
-    "@gather/paper-core": "0.2.0"
+    "scheduler": "^0.28.0"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",
@@ -79,8 +79,8 @@
         "deb"
       ],
       "category": "Office",
-      "synopsis": "Local-first Markdown writing workspace",
-      "description": "Gather is a local-first Markdown writing workspace with file safety, recovery, reading modes and first-class CLI.",
+      "synopsis": "Local-first paper reading & reference manager",
+      "description": "Gather is a local-first paper reading and reference workspace with a SQLite library, streaming PDF reader, annotations, notes and full-text search.",
       "executableName": "gather",
       "syncDesktopName": true,
       "maintainer": "Gather contributors <hhxpoint@users.noreply.github.com>",

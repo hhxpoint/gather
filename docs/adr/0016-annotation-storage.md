@@ -1,6 +1,6 @@
 # ADR 0016: Content-digest-keyed annotation and reading-state stores
 
-- Status: accepted (2026-12-23)
+- Status: superseded by ADR 0017 (2026-12-23) — page-fraction coordinates and digest identity retained; JSON file persistence and whole-file debounced overwrites replaced by SQLite row-level storage
 - Scope: apps/desktop (main process), shared contract
 
 ## Context

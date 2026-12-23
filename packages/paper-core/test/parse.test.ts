@@ -48,4 +48,33 @@ describe('parsePaper', () => {
     expect(paper.blocks).toHaveLength(0);
     expect(paper.fullText).toBe('');
   });
+
+  it('keeps local two-column bands ordered when left and right baselines are offset by ~5pt', () => {
+    const items = [
+      rawItem('Local Two Column Abstract Ordering', 54, 748, 18, 504),
+      rawItem('Full width banner text sitting above the abstract block on page one.', 54, 724, 10, 470),
+    ];
+    for (let i = 0; i < 18; i += 1) {
+      items.push(rawItem(`Left abstract line number ${i} with words here`, 54, 692 - i * 13, 10, 228));
+      items.push(rawItem(`Right abstract line number ${i} with words here`, 324, 687.2 - i * 13, 10, 228));
+    }
+    items.push(rawItem('Full width footer paragraph below the abstract starts cleanly without mixing columns.', 54, 420, 10, 480));
+    items.push(rawItem('Second full width footer line continues underneath the local two column region.', 54, 406, 10, 480));
+
+    const paper = parsePaper([{ index: 0, width: 612, height: 792, items }]);
+    const text = paper.fullText;
+    const leftIdx = Array.from({ length: 18 }, (_, i) => text.indexOf(`Left abstract line number ${i} `));
+    const rightIdx = Array.from({ length: 18 }, (_, i) => text.indexOf(`Right abstract line number ${i} `));
+    for (const idx of [...leftIdx, ...rightIdx]) expect(idx).toBeGreaterThanOrEqual(0);
+    for (let i = 1; i < 18; i += 1) {
+      expect(leftIdx[i]).toBeGreaterThan(leftIdx[i - 1]);
+      expect(rightIdx[i]).toBeGreaterThan(rightIdx[i - 1]);
+    }
+    expect(Math.max(...leftIdx)).toBeLessThan(Math.min(...rightIdx));
+    const footerIdx = text.indexOf('Full width footer paragraph below');
+    expect(footerIdx).toBeGreaterThan(Math.max(...rightIdx));
+    const bannerIdx = text.indexOf('Full width banner text sitting');
+    expect(bannerIdx).toBeGreaterThanOrEqual(0);
+    expect(bannerIdx).toBeLessThan(leftIdx[0]);
+  });
 });

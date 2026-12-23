@@ -4,11 +4,20 @@
 
 [![CI](https://github.com/hhxpoint/gather/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hhxpoint/gather/actions/workflows/ci.yml)
 
-> 本地优先、AI 修改可审阅的 Markdown 写作工作台，附带工业级 PDF 论文阅读器。
+> 本地优先的文献阅读与管理工作台：SQLite 文献库、流式 PDF 阅读器、批注/笔记/全文检索，以及 AI 修改可审阅的 Markdown 写作。
 
-Gather 把 Markdown 文件留在你的磁盘上，把编辑器的最终决定权留给你。它不把文稿锁进云端数据库，也不让模型在后台悄悄改写正文。当前阶段先把本地文件、编辑器内核与“不丢稿”做成可复查的工程基础，再接入 AI 审阅。
+Gather 把文件留在你的磁盘上，把最终决定权留给你。它不把文献库锁进云端数据库，也不让模型在后台悄悄改写正文。当前阶段先把本地数据、阅读器内核与“不丢数据”做成可复查的工程基础，再接入 AI 审阅。
 
-**Gather 0.2.0 新增论文阅读器。** 基于 pdf.js 的高保真 PDF 渲染（虚拟化页面、文本选择层、0.5–4× 缩放、密码解锁），配合自研 `@gather/paper-core` 几何解析引擎：双栏阅读顺序重建、章节大纲识别、参考文献切分（含 DOI/arXiv 提取）、图表标题/页眉页脚分类；标注系统以内容指纹为键持久化（四色高亮、缩放无关坐标）。已用 32 个合成几何单测覆盖解析引擎，全仓 156 个测试通过。
+**Gather 0.3.0：从写作工具升级为文献工作台。** 在 0.2 论文阅读器之上重写了整个应用骨架：
+
+- **SQLite 文献库内核**（WAL、乐观锁、软删除回收站、可撤销批处理、FTS5 全文/笔记/标签检索），并从 0.2 JSON 存储无损迁移（自动备份）；
+- **多窗口单后端**：`Ctrl+N`/再次双击 exe 都会新开独立窗口，共享同一文献库；主窗口关闭驻留托盘；按窗口隔离会话标签与文件监听；
+- **`gather-pdf://` 流式协议**：渲染进程经 HTTP Range 读取 PDF，原始字节不过 IPC；损坏 xref 的 PDF 走「结构急救」缓存副本，原文件永不修改；
+- **顶级阅读器**：并发受限渲染队列 + 位图回收、跨页选区按页成组批注、防跨栏合并的行矩形、七色批注/便签/区域框选、页内查找跨页高亮、智能大纲/缩略图/图表/参考文献侧栏、向右分屏同步滚动缩放、笔记回跳深链（`gather.internal` 永不逃逸到外部浏览器）；
+- **笔记/翻译/AI 伴读**：CodeMirror 双链笔记（外部修改冲突保护）、划词翻译与术语表、本地规则速览 + BYOK 流式问答（Key 经 `safeStorage` 加密存储）；
+- **文献库三栏 UI**：智能视图/集合树/标签筛选、全文命中摘要直达页码、元数据多源补全（Crossref/arXiv/S2/OpenAlex）、查重合并、BibTeX/RIS/CSL 导入导出与 GB/T 7714 等引用样式。
+
+全仓 25 个测试文件 218 个测试通过，`tsc` 零错误，真实 PDF（Attention Is All You Need）E2E 冒烟覆盖导入→阅读→选区批注→跨页查找→笔记面板。0.2 的写作能力（Markdown 工作区、恢复、导出）保留为文献笔记的底层能力。
 
 **Gather 0.1.0 已发布。** 仓库为 [hhxpoint/gather](https://github.com/hhxpoint/gather)，项目站为 [hhxpoint.github.io/gather](https://hhxpoint.github.io/gather/)。这是首个正式版本：Windows NSIS 安装版/便携版、Linux AppImage/deb、SHA-256 清单与下载引导均已交付。桌面端支持文件夹工作区、单文件查找替换、跨文稿搜索、实时预览、专注/阅读模式、阅读目录/查找/代码高亮、窗口/会话恢复、崩溃恢复与冲突拒绝，以及 A4 PDF/含本地图片 HTML 导出。**当前边界：安装包未签名、没有自动更新；Linux 图形会话、IME、字体回退与 200% 缩放尚未实测；AI/RAG 与 DOCX 不在当前范围。** 文中区分“代码中存在”“已验证”“尚未验证”，不把计划写成结果。
 
@@ -123,18 +132,19 @@ Gather 0.1.0 已发布为 GitHub [正式版本](https://github.com/hhxpoint/gath
 
 | 项目 | 现状 |
 | --- | --- |
-| 版本 | `0.2.0`（源码与本地构建；GitHub 正式版安装包仍为 0.1.0；未发布 npm 包） |
+| 版本 | `0.3.0`（源码与本地构建；GitHub 正式版安装包仍为 0.1.0；未发布 npm 包） |
 | 目标平台 | Windows 10/11；Linux（Ubuntu/Debian/Fedora，X11 与 Wayland） |
 | 桌面壳 | Electron 38 + electron-vite 4 |
 | 编辑器核心 | CodeMirror 6 + Lezer |
-| PDF 引擎 | pdfjs-dist 6.5（渲染进程，worker 走同源资产 + workerPort，符合 CSP） |
+| PDF 引擎 | pdfjs-dist 5.4（渲染进程，共享 workerPort，符合 CSP；经 `gather-pdf://` Range 流式读取） |
+| 文献库 | SQLite（node:sqlite，WAL + 乐观锁 + FTS5）+ 软删除回收站 + 可撤销批处理 |
 | 论文解析 | `@gather/paper-core`：纯 TS 几何解析（双栏重建、章节/图表/参考文献识别） |
 | CLI | Node.js + Commander，`gather doctor/export/new` |
 | 共享核心 | `@gather/core`：Markdown 渲染、文本计数、CRLF/BOM 格式检测 |
 | 许可 | 应用核心 AGPL-3.0-only（`LICENSE` 已落盘）；插件 SDK/主题以后 MIT |
 | 仓库与站点 | [github.com/hhxpoint/gather](https://github.com/hhxpoint/gather) 公开；[hhxpoint.github.io/gather](https://hhxpoint.github.io/gather/) 已部署 |
 | CI | [Windows + Ubuntu matrix](https://github.com/hhxpoint/gather/actions/workflows/ci.yml) 已产生绿色运行 |
-| 发布状态 | [v0.1.0 正式版](https://github.com/hhxpoint/gather/releases/tag/v0.1.0)：Windows NSIS/portable、Linux AppImage/deb、SHA256SUMS；未签名、无自动更新；v0.2.0 论文阅读器已本地构建，发布记录见下文 |
+| 发布状态 | [v0.1.0 正式版](https://github.com/hhxpoint/gather/releases/tag/v0.1.0)：Windows NSIS/portable、Linux AppImage/deb、SHA256SUMS；未签名、无自动更新；v0.3.0 文献工作台已本地构建（NSIS/portable），发布记录见下文 |
 
 0.1.0 的交付标准不是“功能多”，而是“每一层都能从干净环境跑起来，并且不丢稿”。当前已做到：干净环境 `npm ci`、类型检查、测试、构建与 CLI 冒烟在 Windows/Ubuntu CI 通过；LF/CRLF/BOM 字节保真、保存冲突拒绝、撤销栈重置、CSP/导航、恢复快照、强杀恢复、外部变更提示、原子写入故障注入、工作区、单文件与跨文稿搜索、专注/阅读模式、阅读目录/查找/代码高亮、PDF/HTML 导出、窗口/工作区/文稿会话恢复。Windows 安装器、便携版与图标已实测；公网下载页、SHA-256 清单与上手指南已上线。仍未做到：IME/Linux 桌面矩阵、完整冲突合并/版本历史、真实断电/满盘矩阵、代码签名/自动更新、AI/RAG、DOCX；这些边界见[明确未完成项](#明确未完成项)。
 

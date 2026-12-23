@@ -331,6 +331,61 @@ docs/images/gather-pdf-export.png   # 952×1348，PDF 第 1 页
 | 只读挂载/文件系统 | 未执行（仅 POSIX 目录 chmod；Ubuntu CI 已通过） | 部分验证 |
 | 8 小时 dogfood | 未执行 | 未验证 |
 
+## 0.3.0（文献工作台）验证记录 — 2026-12-23
+
+### 静态与单元测试（本机 Windows 11，Node 24）
+
+| 项目 | 命令 | 结果 |
+| --- | --- | --- |
+| TypeScript 全量类型检查（含 main/preload/shared/renderer） | `npx tsc --noEmit -p apps/desktop/tsconfig.json` | 0 错误 |
+| 全仓单元/集成测试 | `npx vitest run` | 25 个测试文件、218 通过 / 2 跳过 |
+| 渲染端生产构建 | `npx electron-vite build` | 通过（main + preload + renderer + parse worker） |
+
+覆盖新增内核：IPC 信封与校验、argv PDF 提取、目录扫描边界（符号链接/隐藏项/深度）、修复缓存与源文件 size/mtime 绑定、SQLite 文献库（乐观锁/回收站/撤销/FTS）、paper-core 几何解析、xref 急救、BibTeX/RIS/CSL 互通、翻译与元数据服务、SSRF 防护。
+
+### 真实 PDF E2E 冒烟（Playwright `_electron` + dev 构建，隔离 userData）
+
+样本：arXiv 1706.03762v7《Attention Is All You Need》（2.2 MB，15 页，双栏）。
+
+| 场景 | 结果 |
+| --- | --- |
+| CLI argv 首启导入 → papers 表落库、详情页自动种子摘要 | 通过 |
+| 文献库三栏：智能视图计数、列表行、详情元数据/摘要 | 通过（截图核对） |
+| 阅读器打开：Range 流式加载、canvas 实绘 612×792、连续多页滚动 | 通过 |
+| TextLayer：229 个可选中 span、跨页查找「attention mechanism」命中 11 处并跨页高亮 | 通过 |
+| 选区气泡（7 色点 + 高亮/便签/框选 + 评论 + 加入笔记/复制引用/翻译/解释） | 通过（截图核对） |
+| 气泡创建高亮 → SQLite 批注落库 → 跨行矩形防跨栏合并渲染 | 通过（截图核对） |
+| 笔记面板：编辑/预览切换、自动保存版本号 | 通过（截图核对） |
+| 会话标签重启恢复、隐藏库列表按需加载 | 通过 |
+| 渲染端 console 错误/页面异常 | 全程为 0 |
+| 横向滚动/布局约束（左右栏拖宽、右栏开合） | 修复后通过（scrollWidth=clientWidth） |
+
+冒烟中发现并修复的真实缺陷：渲染调度器「运行中重复入队被丢弃」竞态；隐藏标签激活后可见页集合不重算；`ResizeObserver`/滚轮监听在加载分支早退后永不注册；`app-root` 布局外壳缺失；pdfjs-dist 6.5 依赖 Chromium 140 不具备的 `Math.sumPrecise`/`Map.getOrInsertComputed`，回退 5.4.530（自带 polyfill）。
+
+### 打包与安装验收（Windows 11 x64）
+
+| 项目 | 结果 |
+| --- | --- |
+| `electron-builder` NSIS + portable（本地 electronDist，未联网下载） | 通过 |
+| 产物 | `Gather-Setup-0.3.0.exe`（119 MB）、`Gather-Portable-0.3.0.exe`（106 MB） |
+| SHA-256 | `65b099b609ef7bfb28400a5daa6a98c49fe715b16b31bce86ea07923bdd3fb07`（Setup）、`d04c90e47afda095bbacf03926ae7d848f24e3b1eaca6a41255e54b63118dcb8`（Portable） |
+| 安装前备份 | `%APPDATA%\Gather` 完整复制至 `Documents\Gather-backups\appdata-20261223-191732`（1.8 MB，robocopy /E） |
+| 静默安装 `/S` | 通过，装至 `%LOCALAPPDATA%\Programs\Gather` |
+| 注册表卸载项 `DisplayVersion` | `0.3.0` |
+| 桌面 / 开始菜单快捷方式 | 均已创建（`Gather.lnk`） |
+| `Gather.exe` FileVersion | `0.3.0` |
+| 安装版真实数据首启（Playwright 驱动安装路径 exe） | 库界面正常、空库引导、状态栏 v0.3.0、console 零错误 |
+
+### 0.3.0 未验证边界
+
+- 真实联网元数据补全/翻译/OA 下载（冒烟环境无代理出口；逻辑有单测与 SSRF 防护覆盖）。
+- 密码 PDF、损坏 xref PDF 的「结构急救」在 UI 层的人肉复核（逻辑有单测）。
+- 多窗口并发编辑同一文献的乐观锁冲突横幅、托盘驻留与完全退出的 UI 走查。
+- 笔记外部修改（Obsidian 等）冲突横幅实测；深链回跳 `gather.internal` 的 `shell.openExternal` 拒绝路径实测（main 侧有单测）。
+- AI 问答/划词解释需自配 Key，未在冒烟中触发真实模型调用。
+- IME 输入下的批注评论/笔记输入长测；Linux 包未重新构建；安装包仍未签名。
+- 500 页以上 PDF 的长时阅读内存曲线。
+
 ## 未验证边界
 
 - Windows 微软拼音/搜狗、Linux Fcitx5/IBus、X11/Wayland 的 IME 真机矩阵。

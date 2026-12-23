@@ -19,6 +19,9 @@ export function safeExternalUrl(value: unknown): string {
   } catch {
     throw new ExternalLinkError('链接地址无效。');
   }
+  if (parsed.hostname === 'gather.internal' || parsed.hostname.endsWith('.gather.internal')) {
+    throw new ExternalLinkError('应用内部回跳链接只能在 Gather 内打开。');
+  }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new ExternalLinkError('只允许打开 http/https 链接。');
   }
