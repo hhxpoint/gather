@@ -1,94 +1,104 @@
 <!doctype html>
-<html lang="zh-CN" class="no-js">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Gather 0.1.0 — 本地优先的 Markdown 写作工作台</title>
-  <meta name="description" content="Gather 是一个本地优先的 Markdown 写作工作台：打开文件夹就是工作区，文件留在磁盘，支持单文件查找替换与跨文稿搜索、专注与阅读模式、阅读目录/查找/代码高亮、表格和本地图片实时预览，保存冲突拒绝覆盖，未保存内容有崩溃恢复快照；窗口、工作区与最后文稿跨重启恢复，并支持 A4 PDF 与含本地图片的 HTML 导出。Gather 0.1.0 已发布，提供 Windows 安装版/便携版与 Linux AppImage/deb 下载。">
+  <title>Gather — 本地优先的文献阅读与管理工作台</title>
+  <meta name="description" content="Gather 是本地优先的文献阅读与管理工作台：SQLite 文献库与全文检索、流式 PDF 阅读器、七色批注与深链回跳笔记、术语翻译与 AI 伴读、GB/T 7714 引用，以及安全可恢复的 Markdown 写作。公开安装包 v0.1.0 已上架 GitHub Releases，文献工作台 0.3.0 提供源码构建。">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#f2ede1">
+  <meta name="theme-color" content="#FAF8F4">
   <link rel="canonical" href="https://hhxpoint.github.io/gather/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Gather">
-  <meta property="og:title" content="Gather 0.1.0 — 本地优先的 Markdown 写作工作台">
-  <meta property="og:description" content="本地优先的 Markdown 写作工作台：打开文件夹就是工作区，文件留在磁盘，支持单文件查找替换与跨文稿搜索、专注与阅读模式、阅读目录/查找/代码高亮、表格和本地图片实时预览，保存冲突拒绝覆盖，未保存内容有崩溃恢复快照；窗口、工作区与最后文稿跨重启恢复，并支持 A4 PDF 与含本地图片的 HTML 导出。Gather 0.1.0 已发布，提供 Windows 与 Linux 下载。">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:title" content="Gather — 本地优先的文献阅读与管理工作台">
+  <meta property="og:description" content="从一篇 PDF，到一整套文献工作台。SQLite 文献库、流式 PDF 阅读器、七色批注、深链回跳笔记、翻译与 AI 伴读、GB/T 7714 引用与安全写作底座。22 张真实窗口截图全量呈现。">
   <meta property="og:url" content="https://hhxpoint.github.io/gather/">
-  <meta property="og:image" content="https://hhxpoint.github.io/gather/images/gather-external-change.png">
-  <meta property="og:image:width" content="2560">
-  <meta property="og:image:height" content="1800">
-  <meta property="og:image:alt" content="Gather 检测到磁盘文件被外部修改，拒绝静默覆盖">
+  <meta property="og:image" content="https://hhxpoint.github.io/gather/images/showcase/reader-hero.png">
+  <meta property="og:image:width" content="2400">
+  <meta property="og:image:height" content="1500">
+  <meta property="og:image:alt" content="Gather 0.3.0 阅读器实拍：智能目录、Figure 1 区域框选、七色高亮与按页批注侧栏">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='6' fill='%23162b23'/%3E%3Cpath d='M14 19c8-1 12.5 2.2 18 5.6 5.5-3.4 10-6.6 18-5.6v27c-8-1-12.5 2.2-18 5.6-5.5-3.4-10-6.6-18-5.6V19Z' fill='none' stroke='%23f1ebdd' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M32 24.6V51' fill='none' stroke='%23f1ebdd' stroke-width='2'/%3E%3C/svg%3E">
-  <script>document.documentElement.classList.remove('no-js');document.documentElement.classList.add('js');</script>
+  <script>document.documentElement.classList.add('js');</script>
   <link rel="stylesheet" href="./styles.css">
+  <script src="./assets/site.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到正文</a>
 
   <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
-    <symbol id="icon-arrow-ne" viewBox="0 0 16 16">
-      <path d="M4 12 12 4M5 4h7v7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="icon-arrow-down" viewBox="0 0 16 16">
-      <path d="M8 3v10M3.8 8.8 8 13l4.2-4.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="icon-arrow-up" viewBox="0 0 16 16">
-      <path d="M8 13V3M3.8 7.2 8 3l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="icon-copy" viewBox="0 0 16 16">
-      <rect x="5.25" y="5.25" width="7.5" height="7.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/>
-      <path d="M10.75 5.25v-1.5a1 1 0 0 0-1-1h-5.5a1 1 0 0 0-1 1v5.5a1 1 0 0 0 1 1h1.5" fill="none" stroke="currentColor" stroke-width="1.2"/>
-    </symbol>
+    <symbol id="i-arrow-ne" viewBox="0 0 16 16"><path d="M4 12 12 4M5 4h7v7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 16 16"><path d="M2.5 8h11M9.5 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-download" viewBox="0 0 16 16"><path d="M8 2.5v8M4.5 7.5 8 11l3.5-3.5M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 16 16"><path d="m8 2 6 3-6 3-6-3 6-3ZM2 8l6 3 6-3M2 11l6 3 6-3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-highlight" viewBox="0 0 16 16"><path d="m9.5 2.5 4 4-6.2 6.2-3.6.4.4-3.6 5.4-5ZM8 4l4 4M2 14h12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-split" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 2.5v11" stroke="currentColor" stroke-width="1.3"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M3.5 2h6l3 3v9h-9V2Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M9.5 2v3h3M5.5 8h5M5.5 10.5h3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M6.5 9.5a2.5 2.5 0 0 0 3.5 0l2-2a2.5 2.5 0 0 0-3.5-3.5l-.8.8M9.5 6.5a2.5 2.5 0 0 0-3.5 0l-2 2a2.5 2.5 0 0 0 3.5 3.5l.8-.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-translate" viewBox="0 0 16 16"><path d="M2 3.5h7M5.5 2v1.5M3 3.5c.5 2.6 2.2 4.5 4.5 5.5M8 3.5C7.4 6.4 5.5 8.4 2.5 9.5M9 13l2.5-6 2.5 6M9.8 11h3.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 16 16"><path d="M8 2l1.6 4.4L14 8l-4.4 1.6L8 14 6.4 9.6 2 8l4.4-1.6L8 2Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2 2.8 4v4.2c0 3 2.2 4.9 5.2 5.8 3-.9 5.2-2.8 5.2-5.8V4L8 2Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="m5.8 8 1.5 1.5 2.9-3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.25" y="5.25" width="7.5" height="7.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.75 5.25v-1.5a1 1 0 0 0-1-1h-5.5a1 1 0 0 0-1 1v5.5a1 1 0 0 0 1 1h1.5" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-next" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-zoom" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M7 5v4M5 7h4m1.5 3.5 3 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 16 16"><rect x="1.8" y="3.5" width="12.4" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4.2 6.3h.1M6.4 6.3h.1M8.6 6.3h.1M10.8 6.3h.1M4.8 9.5h6.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 0 12c.9 0 1.5-.6 1.5-1.4 0-.5-.3-.8-.3-1.3 0-.8.7-1.3 1.6-1.3H12a2 2 0 0 0 2-2c0-3.3-2.7-6-6-6Z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="5" cy="7" r=".8" fill="currentColor"/><circle cx="7.5" cy="4.8" r=".8" fill="currentColor"/><circle cx="10.5" cy="5.5" r=".8" fill="currentColor"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 16 16"><path d="M8 1.5a6.5 6.5 0 0 0-2.05 12.67c.32.06.44-.14.44-.31v-1.2c-1.8.39-2.18-.44-2.18-.44-.29-.75-.72-.95-.72-.95-.59-.4.04-.39.04-.39.65.05 1 .67 1 .67.58 1 1.53.71 1.9.54.06-.42.23-.71.41-.87-1.43-.16-2.94-.72-2.94-3.19 0-.7.25-1.28.67-1.73-.07-.16-.29-.82.06-1.71 0 0 .55-.18 1.8.66a6.2 6.2 0 0 1 3.27 0c1.25-.84 1.8-.66 1.8-.66.35.89.13 1.55.06 1.71.42.45.67 1.03.67 1.73 0 2.48-1.51 3.03-2.95 3.19.23.2.44.6.44 1.2v1.8c0 .17.12.37.45.31A6.5 6.5 0 0 0 8 1.5Z" fill="currentColor"/></symbol>
   </svg>
 
   <header class="site-header">
-    <div class="frame header-inner">
+    <div class="container header-inner">
       <a class="brand" href="#top" aria-label="Gather，回到页首">
         <svg class="brand-mark" viewBox="0 0 42 42" aria-hidden="true" focusable="false">
-          <path d="M6.75 10.4c6.8-.9 11.2 2 14.25 5.05 3.05-3.05 7.45-5.95 14.25-5.05v22.25c-6.8-.9-11.2 2-14.25 5.05-3.05-3.05-7.45-5.95-14.25-5.05V10.4Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
-          <path d="M21 15.45v22.25M11.4 16.6h5.2M11.4 21.1h5.2M25.4 16.6h5.2M25.4 21.1h4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+          <path d="M6.75 10.4c6.8-.9 11.2 2 14.25 5.05 3.05-3.05 7.45-5.95 14.25-5.05v22.25c-6.8-.9-11.2 2-14.25 5.05-3.05-3.05-7.45-5.95-14.25-5.05V10.4Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M21 15.45v22.25M11.4 16.6h5.2M11.4 21.1h5.2M25.4 16.6h5.2M25.4 21.1h4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
         </svg>
-        <span class="brand-lockup">
+        <span class="brand-text">
           <span class="brand-name">Gather</span>
-          <span class="brand-sub">Local-first writing workspace</span>
+          <span class="brand-sub">文献阅读与管理工作台</span>
         </span>
       </a>
 
       <nav class="primary-nav" aria-label="主要导航">
-        <a href="#product"><span>01</span>产品</a>
-        <a href="#principles"><span>02</span>理念</a>
-        <a href="#features"><span>03</span>能力</a>
-        <a href="#cli"><span>04</span>CLI</a>
-        <a href="#download"><span>05</span>下载</a>
-        <a href="#roadmap"><span>06</span>路线图</a>
+        <a href="#library">文库与检索</a>
+        <a href="#reader">PDF 阅读器</a>
+        <a href="#companion">笔记 · 翻译 · AI</a>
+        <a href="#craft">主题与工具</a>
+        <a href="#gallery">画廊</a>
+        <a href="#download">下载</a>
       </nav>
 
-      <div class="header-side">
-        <a class="header-phase" href="#download">
-          <span class="status-dot" aria-hidden="true"></span>
-          0.1.0 · 已发布
+      <div class="header-actions">
+        <button type="button" class="icon-btn theme-toggle" data-theme-toggle aria-label="切换深浅色主题" title="切换深浅色主题">
+          <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+          <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+        </button>
+        <a class="gh-btn" href="https://github.com/hhxpoint/gather" target="_blank" rel="noopener noreferrer">
+          <svg class="icon" aria-hidden="true"><use href="#i-gh"/></svg>
+          <span>GitHub</span>
+          <svg class="icon icon-xs" aria-hidden="true"><use href="#i-arrow-ne"/></svg>
         </a>
-        <a class="header-github" href="https://github.com/hhxpoint/gather" target="_blank" rel="noopener noreferrer" aria-label="Gather GitHub 仓库（在新窗口打开）">
-          GitHub
-          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-ne"/></svg>
-        </a>
-
-        <details class="nav-drawer">
+        <details class="nav-drawer" data-nav-drawer>
           <summary aria-label="打开导航菜单">
-            <span>菜单</span>
-            <span class="menu-mark" aria-hidden="true"><i></i><i></i></span>
+            <svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg>
           </summary>
-          <nav aria-label="移动端导航">
-            <a href="#product"><span>01</span>产品</a>
-            <a href="#principles"><span>02</span>理念</a>
-            <a href="#features"><span>03</span>能力</a>
-            <a href="#cli"><span>04</span>CLI</a>
-            <a href="#download"><span>05</span>下载</a>
-            <a href="#roadmap"><span>06</span>路线图</a>
-            <a href="https://github.com/hhxpoint/gather" target="_blank" rel="noopener noreferrer">GitHub <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-ne"/></svg></a>
+          <nav class="mobile-nav" aria-label="移动端导航">
+            <a href="#library">文库与检索</a>
+            <a href="#reader">PDF 阅读器</a>
+            <a href="#companion">笔记 · 翻译 · AI</a>
+            <a href="#craft">主题与工具</a>
+            <a href="#gallery">全量画廊</a>
+            <a href="#download">下载与校验</a>
+            <a href="https://github.com/hhxpoint/gather" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
           </nav>
         </details>
       </div>
@@ -97,917 +107,921 @@
 
   <main id="main">
     <section class="hero" id="top" aria-labelledby="hero-title">
-      <div class="hero-gridlines" aria-hidden="true"></div>
-      <div class="frame hero-inner">
-        <div class="hero-copy">
-          <div class="eyebrow-row">
-            <p class="eyebrow">Local-first Markdown workspace</p>
-            <span class="phase-chip">0.1.0 · 本地优先</span>
+      <div class="container">
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span>LOCAL-FIRST LITERATURE WORKSPACE</p>
+            <h1 class="hero-title" id="hero-title"><span class="line">从一篇 PDF，</span><span class="line">到一整套</span><span class="line">文献工作台。</span></h1>
+            <p class="hero-lead prose">把文献收进本地 SQLite 库，用流式 PDF 阅读器细读、批注、翻译和追问，把笔记牢牢系回原文页码，再导出 GB/T 7714、APA 或 IEEE 引用。默认不上传文件，不建账号，原文件不被改写。</p>
+            <div class="hero-cta">
+              <a class="btn btn-primary" href="#download">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+                下载公开版 v0.1.0
+              </a>
+              <a class="btn btn-secondary" href="#build-030">0.3.0 源码构建</a>
+            </div>
+            <div class="release-note" role="note" aria-label="版本与发布状态说明">
+              <div class="release-row">
+                <span class="release-key">公开安装包</span>
+                <div class="release-val">
+                  <span class="release-badge">v0.1.0 · Releases 可下载</span>
+                  <span class="release-desc">Windows NSIS / 便携版、Linux AppImage / deb，未签名、无自动更新。</span>
+                </div>
+              </div>
+              <div class="release-row">
+                <span class="release-key">文献工作台</span>
+                <div class="release-val">
+                  <span class="release-badge release-badge-accent">0.3.0 · 源码与 tag 构建</span>
+                  <span class="release-desc">阅读器、批注回跳、翻译、AI 伴读与全文检索；尚未上传 GitHub Releases。</span>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <h1 id="hero-title">把散落的想法，<br><span>收拢成一篇。</span></h1>
-          <p class="hero-tagline"><span aria-hidden="true"></span>A quieter place to write.</p>
-          <p class="hero-lede">Gather 是一个本地优先的 Markdown 写作工作台。文件留在磁盘；保存前拒绝覆盖外部修改，未保存内容有崩溃恢复快照。AI 审阅是下一步，不在这一阶段冒充已上线。</p>
-
-          <div class="hero-actions">
-            <a class="button button--primary" href="#download">
-              下载 Gather 0.1.0
-              <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-down"/></svg>
-            </a>
-            <a class="button button--ghost" href="#product">
-              看真实界面
-              <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-down"/></svg>
-            </a>
-            <a class="button button--ghost" href="https://github.com/hhxpoint/gather" target="_blank" rel="noopener noreferrer">
-              GitHub 仓库
-              <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-ne"/></svg>
-            </a>
+          <div class="hero-visual">
+            <figure class="figure-card hero-figure">
+              <button type="button" class="shot-btn" data-shot="reader-hero" data-full="images/showcase/reader-hero.png" data-source="all" data-title="阅读器主界面：目录、区域框与按页批注" aria-label="放大查看阅读器主界面截图">
+                <span class="shot-frame">
+                  <img src="images/showcase/thumbs/reader-hero.png" alt="Gather 0.3.0 阅读器：左侧智能目录展开至 3.2 Scaled Dot-Product Attention，中间第 3 页 Attention 论文有 Figure 1 墨青区域框与黄色高亮，右侧批注栏显示第 3 页记录" width="1440" height="900" fetchpriority="high" decoding="async">
+                  <span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span>
+                </span>
+              </button>
+              <figcaption class="fig-cap">
+                <span class="fig-cap-left"><span class="fig-no">FIG. 01</span><span class="fig-cap-text">0.3.0 真实窗口实拍：智能目录定位 P.3、Figure 1 区域框选与右侧按页批注。</span></span>
+                <span class="fig-cap-tag">2400 × 1500</span>
+              </figcaption>
+            </figure>
           </div>
+        </div>
 
-          <dl class="hero-facts">
+        <dl class="facts-strip">
+          <div class="fact-item">
+            <dt class="fact-label">单元测试</dt>
+            <dd class="fact-num">219 <span class="fact-unit">通过</span></dd>
+            <dd class="fact-sub">25 个文件共 221 项，2 项 POSIX-only 在 Windows 跳过</dd>
+          </div>
+          <div class="fact-item">
+            <dt class="fact-label">架构决策记录</dt>
+            <dd class="fact-num">21 <span class="fact-unit">篇 ADR</span></dd>
+            <dd class="fact-sub">关键取舍全部留档，附调试记录与验证矩阵</dd>
+          </div>
+          <div class="fact-item">
+            <dt class="fact-label">账号与默认遥测</dt>
+            <dd class="fact-num">0 <span class="fact-unit">强制项</span></dd>
+            <dd class="fact-sub">文献、批注与笔记默认只留在本机磁盘</dd>
+          </div>
+          <div class="fact-item">
+            <dt class="fact-label">本页实拍素材</dt>
+            <dd class="fact-num">22 <span class="fact-unit">张截图</span></dd>
+            <dd class="fact-sub">12 篇真实 arXiv 论文上运行，无 AI 合成界面</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section" id="library" aria-labelledby="library-title">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <span class="section-index">01</span>
             <div>
-              <dt>Platforms</dt>
-              <dd>Windows · Linux · CLI</dd>
+              <p class="eyebrow">LIBRARY, FULL-TEXT &amp; CITATION</p>
+              <h2 class="section-title" id="library-title">文库与检索引用</h2>
             </div>
+          </div>
+          <p class="section-lead prose">把几十篇 PDF 管成一座能查、能筛、能直接取引用的库。导入时用 Crossref、arXiv、Semantic Scholar、OpenAlex 补全元数据，本地 SQLite（WAL + FTS5）负责快速检索与去重。</p>
+        </div>
+
+        <div class="feature-split">
+          <div class="feature-copy">
+            <h3 class="feature-subtitle">三栏布局，左树右详情，中间永远是文献本身</h3>
+            <p class="prose">集合树按研究主题归拢文献，标签与状态列一目了然；右侧详情栏直接显示作者、年份、期刊、摘要、所属集合与全文摘要，不必双击打开就能判断这篇该不该细读。</p>
+            <ul class="spec-list">
+              <li class="spec-item">
+                <svg class="icon spec-icon" aria-hidden="true"><use href="#i-search"/></svg>
+                <div><strong>全文命中带页码与上下文</strong><p>搜 <code>attention</code> 不只给出篇名，还独立一行展示命中片段与高亮页码，省去逐篇翻页。</p></div>
+              </li>
+              <li class="spec-item">
+                <svg class="icon spec-icon" aria-hidden="true"><use href="#i-layers"/></svg>
+                <div><strong>集合、标签与状态交叉筛选</strong><p>点标签立即收敛结果集，配合快速筛选与命令面板在键盘间完成定位。</p></div>
+              </li>
+              <li class="spec-item">
+                <svg class="icon spec-icon" aria-hidden="true"><use href="#i-note"/></svg>
+                <div><strong>引用一键复制，格式随场景走</strong><p>GB/T 7714-2015、APA 7、IEEE 三种样式即时预览，支持 BibTeX、RIS、CSL JSON 导入导出。</p></div>
+              </li>
+            </ul>
+          </div>
+          <figure class="figure-card">
+            <button type="button" class="shot-btn" data-shot="library-overview" data-full="images/showcase/library-overview.png" data-source="all" aria-label="放大查看三栏文献库截图">
+              <span class="shot-frame"><img src="images/showcase/thumbs/library-overview.png" alt="三栏文献库：左侧集合与标签树，中间文献表格，右侧 LoRA 论文详情与中文摘要笔记" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="fig-no">FIG. 02</span><span class="fig-cap-text">三栏文库视图：12 篇真实 arXiv 论文，右侧详情页同步给出摘要与阅读状态。</span></span></figcaption>
+          </figure>
+        </div>
+
+        <div class="duo-grid">
+          <figure class="figure-card">
+            <button type="button" class="shot-btn" data-shot="library-fulltext" data-full="images/showcase/library-fulltext.png" data-source="all" aria-label="放大查看全文检索结果截图">
+              <span class="shot-frame"><img src="images/showcase/thumbs/library-fulltext.png" alt="全文检索 attention 命中 10 篇文献，每条结果下方独立一行显示带高亮的原文片段" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="fig-no">FIG. 03</span><span class="fig-cap-text">全文检索 <code>attention</code> 命中 10 篇：摘要片段独占一行，关键词高亮与页码清楚分离。</span></span></figcaption>
+          </figure>
+          <figure class="figure-card">
+            <button type="button" class="shot-btn" data-shot="library-citation" data-full="images/showcase/library-citation.png" data-source="all" aria-label="放大查看引用格式与导出截图">
+              <span class="shot-frame"><img src="images/showcase/thumbs/library-citation.png" alt="引用面板展示 GB/T 7714 格式书目，提供 BibTeX、RIS 与 CSL JSON 导入导出按钮" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="fig-no">FIG. 04</span><span class="fig-cap-text">引用面板：GB/T 7714-2015 实时排版，BibTeX、RIS、CSL JSON 互通，兼容 Zotero 工作流。</span></span></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="reader" aria-labelledby="reader-title">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <span class="section-index">02</span>
             <div>
-              <dt>Recovery</dt>
-              <dd>Crash-safe snapshots</dd>
+              <p class="eyebrow">STREAMING PDF READER &amp; ANNOTATION</p>
+              <h2 class="section-title" id="reader-title">PDF 阅读与批注</h2>
             </div>
+          </div>
+          <p class="section-lead prose">PDF 原文件通过自定义协议按 Range 流式读取，页码与画布分离渲染。划词、框图、批注、查找、分屏各自独立，又共用同一份页内坐标，不串页、不错位。</p>
+        </div>
+
+        <div class="feature-split reverse">
+          <figure class="figure-card">
+            <button type="button" class="shot-btn" data-shot="reader-bubble" data-full="images/showcase/reader-bubble.png" data-source="all" aria-label="放大查看划词七色气泡与翻译草稿截图">
+              <span class="shot-frame"><img src="images/showcase/thumbs/reader-bubble.png" alt="划词批注气泡特写：顶部七色色板，中部中文译文草稿，底部加入笔记、复制引用、翻译与解释按钮，正文原有高亮清晰保留" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="fig-no">FIG. 05</span><span class="fig-cap-text">划词七色气泡实拍：色板、中文草稿与四个底部操作按钮层次分明，全部单行不折行。</span></span></figcaption>
+          </figure>
+          <div class="feature-copy">
+            <h3 class="feature-subtitle">选中一段话，剩下的动作都在手边</h3>
+            <p class="prose">划词气泡不再抢走输入焦点，七色色板、翻译草稿与常用动作收在一张 396px 的紧凑卡片里，按钮不折行。行矩形只在垂直重叠超过 50% 时合并，框出来是干净的整行而不是碎格。</p>
+            <ul class="spec-list">
+              <li class="spec-item">
+                <svg class="icon spec-icon" aria-hidden="true"><use href="#i-highlight"/></svg>
+                <div><strong>七色批注与四种批注类型</strong><p>高亮、下划线、便签、区域框选对应 <code>Alt+1</code> 至 <code>Alt+4</code>；颜色含金叶、陶红、苔绿、灰蓝、藕紫、墨青、暖灰。</p></div>
+              </li>
+              <li class="spec-item">
+                <svg class="icon spec-icon" aria-hidden="true"><use href="#i-split"/></svg>
+                <div><strong>向右分屏对照两篇论文</strong><p>文献列表或阅读标签里触发分屏，左侧 Attention、右侧 BERT 同屏对照，支持同步缩放。</p></div>
+              </li>
+              <li class="spec-item">
+                <svg class="icon spec-icon" aria-hidden="true"><use href="#i-search"/></svg>
+                <div><strong>页内查找逐处落高亮</strong><p><code>Ctrl+F</code> 呼出页内查找条，命中数与当前序号同步显示，上下跳转不离开当前版面。</p></div>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="duo-grid">
+          <figure class="figure-card">
+            <button type="button" class="shot-btn" data-shot="reader-find" data-full="images/showcase/reader-find.png" data-source="all" aria-label="放大查看页内查找高亮截图">
+              <span class="shot-frame"><img src="images/showcase/thumbs/reader-find.png" alt="页内查找 multi-head attention 显示 4/8，当前命中为深琥珀色，其余 7 处为浅黄色高亮" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="fig-no">FIG. 06</span><span class="fig-cap-text">页内查找 <code>multi-head attention</code>：8 处全部命中并高亮，当前位置 <code>4/8</code> 单独强调。</span></span></figcaption>
+          </figure>
+          <figure class="figure-card">
+            <button type="button" class="shot-btn" data-shot="reader-split" data-full="images/showcase/reader-split.png" data-source="all" aria-label="放大查看双篇论文分屏截图">
+              <span class="shot-frame"><img src="images/showcase/thumbs/reader-split.png" alt="分屏阅读：左侧 Attention Is All You Need 第 3 页，右侧 BERT 第 1 页，顶部开启同步缩放" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="fig-no">FIG. 07</span><span class="fig-cap-text">左右分屏：Transformer 与 BERT 并排细读，勾选同步缩放后两边比例一致。</span></span></figcaption>
+          </figure>
+        </div>
+
+        <div class="duo-grid">
+          <figure class="figure-card">
+            <button type="button" class="shot-btn" data-shot="reader-figures" data-full="images/showcase/reader-figures.png" data-source="all" aria-label="放大查看图表索引与区域框截图">
+              <span class="shot-frame"><img src="images/showcase/thumbs/reader-figures.png" alt="左栏图表索引列出 6 条 Figure 与 Table，正文第 8 页 Table 2 被墨青区域框框出并配黄色高亮" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="fig-no">FIG. 08</span><span class="fig-cap-text">图表索引：左栏自动汇总 Figure 与 Table，点击直达第 8 页对应表格位置。</span></span></figcaption>
+          </figure>
+          <figure class="figure-card">
+            <button type="button" class="shot-btn" data-shot="reader-refs" data-full="images/showcase/reader-refs.png" data-source="all" aria-label="放大查看参考文献查库截图">
+              <span class="shot-frame"><img src="images/showcase/thumbs/reader-refs.png" alt="BERT 论文左侧参考文献列表第 46 条 Attention is all you need 显示已在库中状态" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="fig-no">FIG. 09</span><span class="fig-cap-text">参考文献「查库」：在 BERT 文末点查 <code>[46]</code>，直接认出库里的 Attention 并标为「已在库中」。</span></span></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="companion" aria-labelledby="companion-title">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <span class="section-index">03</span>
             <div>
-              <dt>Evidence</dt>
-              <dd>126 tests · dual CI</dd>
+              <p class="eyebrow">LINKED NOTES, TRANSLATION &amp; AI</p>
+              <h2 class="section-title" id="companion-title">笔记回跳、翻译与 AI 伴读</h2>
             </div>
+          </div>
+          <p class="section-lead prose">批注不是留在 PDF 上的孤岛。每一条笔记都带着论文与页码坐标，点一下就能跳回原文那一行；看不懂的句子可以就地翻译，也可以让 AI 在侧边栏陪着读。</p>
+        </div>
+
+        <div class="feature-split">
+          <div class="feature-copy">
+            <h3 class="feature-subtitle">从笔记跳回原文，精确到那一句话</h3>
+            <p class="prose">右侧笔记栏把引用原文与批注放在一起，点击「回跳原文」后，阅读器切到对应页码并用墨青细框重新描出批注位置。同篇笔记也会走统一聚焦通道，不会只翻页不定位。</p>
+            <ul class="spec-list">
+              <li class="spec-item">
+                <svg class="icon spec-icon" aria-hidden="true"><use href="#i-link"/></svg>
+                <div><strong>深链回跳与页码锚点</strong><p>链接同时携带 <code>paperId</code>、页码与批注 ID，跨篇跳转会自动打开目标论文阅读标签。</p></div>
+              </li>
+              <li class="spec-item">
+                <svg class="icon spec-icon" aria-hidden="true"><use href="#i-note"/></svg>
+                <div><strong>长引文自动收束到词边界</strong><p>批注列表里超长原文在 220 字内按词截断，不把半个英文单词切在卡片边缘。</p></div>
+              </li>
+              <li class="spec-item">
+                <svg class="icon spec-icon" aria-hidden="true"><use href="#i-translate"/></svg>
+                <div><strong>划词与小节双语翻译</strong><p>支持 Edge 与 MyMemory 免费通道、OpenAI 兼容接口；自定义术语表优先命中，译文可缓存复用。</p></div>
+              </li>
+            </ul>
+          </div>
+          <figure class="figure-card">
+            <button type="button" class="shot-btn" data-shot="reader-backlink" data-full="images/showcase/reader-backlink.png" data-source="all" aria-label="放大查看笔记深链回跳描框截图">
+              <span class="shot-frame"><img src="images/showcase/thumbs/reader-backlink.png" alt="从笔记回跳到第 8 页原文，三个墨青细框完整框住三行 res 高亮句，右侧笔记栏显示回跳原文 P.8" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="fig-no">FIG. 10</span><span class="fig-cap-text">深链回跳实拍：从右栏「回跳原文 · P.8」跳回第 8 页，墨青细框准确落在三行原句上。</span></span></figcaption>
+          </figure>
+        </div>
+
+        <div class="duo-grid">
+          <figure class="figure-card">
+            <button type="button" class="shot-btn" data-shot="reader-notes" data-full="images/showcase/reader-notes.png" data-source="all" aria-label="放大查看右栏批注与笔记截图">
+              <span class="shot-frame"><img src="images/showcase/thumbs/reader-notes.png" alt="右侧批注面板展示当前页笔记、原文引文与回跳链接，支持按页码筛选" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="fig-no">FIG. 11</span><span class="fig-cap-text">按页组织的批注栏：引文、笔记内容与回跳链接集中在同一处，写完随手回到上下文。</span></span></figcaption>
+          </figure>
+          <figure class="figure-card">
+            <button type="button" class="shot-btn" data-shot="reader-translate" data-full="images/showcase/reader-translate.png" data-source="all" aria-label="放大查看翻译面板与术语表截图">
+              <span class="shot-frame"><img src="images/showcase/thumbs/reader-translate.png" alt="翻译面板显示中文译文、引擎 edge 与缓存标记、attention mechanism 到 注意力机制 的术语命中及本页小节翻译" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="fig-no">FIG. 12</span><span class="fig-cap-text">Edge 划词翻译实测：<code>引擎：edge · 缓存</code> 标记清晰，<code>attention mechanism → 注意力机制</code> 术语表命中。</span></span></figcaption>
+          </figure>
+        </div>
+
+        <div class="feature-split reverse ai-split">
+          <figure class="figure-card">
+            <button type="button" class="shot-btn" data-shot="reader-ai" data-full="images/showcase/reader-ai.png" data-source="all" aria-label="放大查看本地规则速览面板截图">
+              <span class="shot-frame"><img src="images/showcase/thumbs/reader-ai.png" alt="AI 伴读面板未配置模型时显示本地规则速览，明确标注非大模型生成，按页码列出关键句摘录" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="fig-no">FIG. 13</span><span class="fig-cap-text">诚实边界实拍：未配置模型 Key 时展示的是<strong>本地规则速览（非大模型生成）</strong>，按页码摘录原句。</span></span></figcaption>
+          </figure>
+          <div class="feature-copy">
+            <h3 class="feature-subtitle">AI 伴读：有 Key 走流式，没 Key 给真实摘录</h3>
+            <p class="prose">0.3 的 AI 面板不冒充智能。没配 Key 时，它只做本地规则速览——从正文里挑出带页码的关键句摘录，界面明确标注「非大模型生成」；配上自己的 Key 或本地 Ollama 后，才会发起真正的模型对话。</p>
+            <ul class="spec-list">
+              <li class="spec-item">
+                <svg class="icon spec-icon" aria-hidden="true"><use href="#i-spark"/></svg>
+                <div><strong>BYOK 七种预设 + 本地 Ollama</strong><p>DeepSeek、OpenAI、SiliconFlow、Moonshot、OpenRouter、Ollama 与自定义端点，流式输出。</p></div>
+              </li>
+              <li class="spec-item">
+                <svg class="icon spec-icon" aria-hidden="true"><use href="#i-shield"/></svg>
+                <div><strong>Key 经 safeStorage 加密落盘</strong><p>凭据交给操作系统钥匙串保护，不明文写入配置，也不读取其他软件的配置文件。</p></div>
+              </li>
+              <li class="spec-item">
+                <svg class="icon spec-icon" aria-hidden="true"><use href="#i-note"/></svg>
+                <div><strong>伴读不替你自动改稿</strong><p>模型回答留在伴读栏里，只有手动采纳才会进入笔记；RAG 与逐块 diff 改稿属于 0.4 计划，未声称完成。</p></div>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="craft" aria-labelledby="craft-title">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <span class="section-index">04</span>
             <div>
-              <dt>License</dt>
-              <dd>AGPL-3.0</dd>
+              <p class="eyebrow">PAPER THEMES &amp; KEYBOARD FLOW</p>
+              <h2 class="section-title" id="craft-title">纸张主题与效率工具</h2>
             </div>
+          </div>
+          <p class="section-lead prose">长时间读论文，眼睛舒服比什么都重要。暖黄、羊皮纸与夜间纸色各自调过纸张底色与页面滤镜曲线，不是粗暴叠一层半透明色；快捷键则按窗口、文库、阅读器三个作用域分开注册。</p>
+        </div>
+
+        <div class="trio-grid">
+          <figure class="figure-card">
+            <button type="button" class="shot-btn" data-shot="reader-sepia" data-full="images/showcase/reader-sepia.png" data-source="all" aria-label="放大查看暖黄纸张主题截图">
+              <span class="shot-frame"><img src="images/showcase/thumbs/reader-sepia.png" alt="暖黄纸张主题下的 Attention 第 3 页，纸色浅奶油，文字清晰" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="fig-no">PAPER · 1</span><span class="fig-cap-text">暖黄 <code>sepia</code>：浅奶油底色配温和滤镜，白天久读不刺眼。</span></span></figcaption>
+          </figure>
+          <figure class="figure-card">
+            <button type="button" class="shot-btn" data-shot="reader-parchment" data-full="images/showcase/reader-parchment.png" data-source="all" aria-label="放大查看羊皮纸主题截图">
+              <span class="shot-frame"><img src="images/showcase/thumbs/reader-parchment.png" alt="羊皮纸主题下的 Attention 第 3 页，纸色呈温润米色" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="fig-no">PAPER · 2</span><span class="fig-cap-text">羊皮纸 <code>parchment</code>：更深的暖米色阶，适合纸质书阅读习惯。</span></span></figcaption>
+          </figure>
+          <figure class="figure-card">
+            <button type="button" class="shot-btn" data-shot="dark-reader" data-full="images/showcase/dark-reader.png" data-source="all" aria-label="放大查看深色界面与夜间纸色截图">
+              <span class="shot-frame"><img src="images/showcase/thumbs/dark-reader.png" alt="深色界面搭配夜间纸色模式，PDF 背景反相为深墨色并保留图表色相" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="fig-no">PAPER · 3</span><span class="fig-cap-text">深色界面 + <code>night</code> 夜间纸色：纸面反相同时保留插图色相，界面仍是暖墨底。</span></span></figcaption>
+          </figure>
+        </div>
+
+        <div class="duo-grid">
+          <figure class="figure-card">
+            <button type="button" class="shot-btn" data-shot="modal-quickopen" data-full="images/showcase/modal-quickopen.png" data-source="all" aria-label="放大查看命令面板快速打开截图">
+              <span class="shot-frame"><img src="images/showcase/thumbs/modal-quickopen.png" alt="按 Ctrl+K 打开快速打开面板，输入 attention 后列出匹配文献与打开方式" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="fig-no">TOOL · 1</span><span class="fig-cap-text"><code>Ctrl+K</code> 命令面板与快速打开合一，输入关键词直接跳到文献或执行命令。</span></span></figcaption>
+          </figure>
+          <figure class="figure-card">
+            <button type="button" class="shot-btn" data-shot="modal-help" data-full="images/showcase/modal-help.png" data-source="all" aria-label="放大查看快捷键速查弹窗截图">
+              <span class="shot-frame"><img src="images/showcase/thumbs/modal-help.png" alt="按问号键打开的快捷键速查弹窗，按作用域分组列出文库与阅读器快捷键" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="fig-no">TOOL · 2</span><span class="fig-cap-text">按 <code>?</code> 呼出快捷键速查，由注册表自动生成，和真实绑定永远一致。</span></span></figcaption>
+          </figure>
+        </div>
+
+        <div class="kbd-band" aria-label="常用快捷键精选">
+          <div class="kbd-band-head">
+            <svg class="icon" aria-hidden="true"><use href="#i-keyboard"/></svg>
+            <h3>常用快捷键精选</h3>
+            <p>输入法组合态自动忽略，10ms 内上屏回车不误触，Esc 逐层关闭浮层。</p>
+          </div>
+          <dl class="kbd-grid">
+            <div class="kbd-item"><dt><kbd>Ctrl</kbd>+<kbd>K</kbd></dt><dd>命令面板 / 快速打开</dd></div>
+            <div class="kbd-item"><dt><kbd>Space</kbd></dt><dd>文库快览选中论文</dd></div>
+            <div class="kbd-item"><dt><kbd>Ctrl</kbd>+<kbd>Enter</kbd></dt><dd>向右分屏打开论文</dd></div>
+            <div class="kbd-item"><dt><kbd>Alt</kbd>+<kbd>1</kbd>–<kbd>4</kbd></dt><dd>高亮 / 下划线 / 便签 / 框选</dd></div>
+            <div class="kbd-item"><dt><kbd>T</kbd></dt><dd>翻译当前选区</dd></div>
+            <div class="kbd-item"><dt><kbd>[</kbd> / <kbd>]</kbd></dt><dd>折叠左侧 / 右侧栏</dd></div>
+            <div class="kbd-item"><dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></dt><dd>复制书目引用</dd></div>
+            <div class="kbd-item"><dt><kbd>Delete</kbd></dt><dd>移入回收站（可撤销）</dd></div>
           </dl>
         </div>
-
-        <div class="hero-demo">
-          <div class="demo-annotation" aria-hidden="true">
-            <span>Fig. 01</span>
-            <span class="annotation-rule"></span>
-            <span>Local loop</span>
-          </div>
-
-          <figure class="terminal">
-            <figcaption class="terminal-bar">
-              <span class="terminal-title"><span class="shell-mark" aria-hidden="true">&gt;_</span> gather / local shell</span>
-              <span class="terminal-phase">0.1.0</span>
-            </figcaption>
-            <div class="terminal-body">
-              <div class="term-command-row">
-                <p class="term-command"><span class="term-path" aria-hidden="true">~</span><span class="term-sigil" aria-hidden="true">$</span><code>gather doctor</code></p>
-                <button class="copy-button" type="button" data-copy="gather doctor" aria-label="复制命令：gather doctor">
-                  <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-copy"/></svg>
-                  <span class="copy-label">复制</span>
-                </button>
-              </div>
-              <pre class="terminal-output"><span class="term-key">Gather</span>      0.1.0
-<span class="term-key">Node</span>        v24.22.0 · <span class="term-ok">supported</span>
-<span class="term-key">Platform</span>    win32-x64
-<span class="term-key">Workspace</span>   ~/field-notes
-
-<span class="term-muted">AI local</span>    Ollama · not configured
-<span class="term-muted">AI cloud</span>    BYOK · no bundled key</pre>
-
-              <div class="term-command-row term-command-row--spaced">
-                <p class="term-command"><span class="term-path" aria-hidden="true">~</span><span class="term-sigil" aria-hidden="true">$</span><code>gather export draft.md --format html -o draft.html</code></p>
-                <button class="copy-button" type="button" data-copy="gather export draft.md --format html -o draft.html" aria-label="复制命令：gather export draft.md --format html -o draft.html">
-                  <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-copy"/></svg>
-                  <span class="copy-label">复制</span>
-                </button>
-              </div>
-              <pre class="terminal-output"><span class="term-ok">exported</span>  notes/draft.html</pre>
-              <p class="term-cursor"><span aria-hidden="true">~ $</span><span class="cursor" aria-hidden="true"></span></p>
-            </div>
-            <div class="terminal-caption">
-              <span>Illustrative output</span>
-              <span>非产品截图 · 输出仅作示意</span>
-            </div>
-          </figure>
-
-          <p class="terminal-note">Gather 0.1.0 已发布。终端为 CLI 交互示意；真实 CLI 已能从源码运行。</p>
-        </div>
-      </div>
-
-      <div class="frame hero-foot">
-        <span>Open source / AGPL-3.0</span>
-        <span class="hero-foot-rule" aria-hidden="true"></span>
-        <a href="#principles">继续阅读 <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-down"/></svg></a>
       </div>
     </section>
 
-    <section class="section showcase" id="product" aria-labelledby="showcase-title">
-      <div class="frame">
-        <header class="section-head">
-          <p class="section-marker"><span>01</span> Product</p>
-          <div class="section-heading">
-            <h2 id="showcase-title">不是效果图。<br>是正在运行的编辑器。</h2>
-            <p>以下画面来自 0.1.0 的 Windows 构建：Markdown 原文、单文件与跨文稿搜索、专注与阅读模式、文内目录/查找/代码高亮、表格与本地图片预览、崩溃恢复快照与外部修改拦截，都在同一个工作区里真实发生。</p>
+    <section class="section" id="gallery" aria-labelledby="gallery-title">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <span class="section-index">05</span>
+            <div>
+              <p class="eyebrow">FULL SHOWCASE GALLERY</p>
+              <h2 class="section-title" id="gallery-title">全量实拍画廊</h2>
+            </div>
           </div>
-        </header>
-
-        <figure class="shot shot--lead">
-          <div class="shot-frame">
-            <img src="images/gather-editor.png" alt="Gather 编辑器真实截图：展示 Markdown 标题、引用、列表与 TypeScript 代码块，底部显示字符数、行数与 UTF-8 格式。" width="2560" height="2800" decoding="async">
-          </div>
-          <figcaption class="shot-caption">
-            <span class="shot-label">01 / Editor</span>
-            <p>Markdown 原文是唯一真相；标题、引用与代码块由装饰层呈现，不产生第二份文档模型。</p>
-            <span class="shot-source">真实截图 · Windows 0.1.0</span>
-          </figcaption>
-        </figure>
-
-        <div class="shot-grid">
-          <figure class="shot">
-            <div class="shot-frame">
-              <img src="images/gather-recovery.png" alt="Gather 恢复快照横幅真实截图：显示发现一个未保存的恢复快照，提供恢复与丢弃按钮。" width="2560" height="1800" loading="lazy" decoding="async">
-            </div>
-            <figcaption class="shot-caption">
-              <span class="shot-label">02 / Recovery</span>
-              <p>强杀进程后重启，未保存内容仍在。恢复后仍需主动保存，不自动覆盖磁盘。</p>
-            </figcaption>
-          </figure>
-
-          <figure class="shot">
-            <div class="shot-frame">
-              <img src="images/gather-external-change.png" alt="Gather 外部修改拦截真实截图：横幅提示磁盘文件已在外部修改，提供载入磁盘版本、另存为和关闭选项。" width="2560" height="1800" loading="lazy" decoding="async">
-            </div>
-            <figcaption class="shot-caption">
-              <span class="shot-label">03 / Conflict</span>
-              <p>外部程序改写文件时，保存会被拒绝。编辑器内容保留，由你决定载入磁盘还是另存为。</p>
-            </figcaption>
-          </figure>
-
-          <figure class="shot">
-            <div class="shot-frame">
-              <img src="images/gather-table-preview.png" alt="Gather 实时表格预览真实截图：GFM 表格以 HTML 呈现，光标离开时保持只读，点击可回到源码。" width="1184" height="755" loading="lazy" decoding="async">
-            </div>
-            <figcaption class="shot-caption">
-              <span class="shot-label">04 / Table</span>
-              <p>表格在光标离开时渲染为真实行列；点击表格回到 Markdown 源码，不产生第二份内容模型。</p>
-            </figcaption>
-          </figure>
-
-          <figure class="shot">
-            <div class="shot-frame">
-              <img src="images/gather-image-preview.png" alt="Gather 本地图片预览真实截图：文档目录内的编辑器截图经主进程解析后以 data URI 显示，带 alt 说明。" width="1184" height="755" loading="lazy" decoding="async">
-            </div>
-            <figcaption class="shot-caption">
-              <span class="shot-label">05 / Image</span>
-              <p>相对路径图片经目录边界校验后显示；点击图片回到 <code>![alt](src)</code>，远程图片默认不加载。</p>
-            </figcaption>
-          </figure>
+          <p class="section-lead prose">22 张 0.3.0 真实窗口截图一次收齐，可按用途筛选。点开任意一张进入灯箱，支持左右方向键切换、Esc 关闭、查看原图 PNG，关闭后焦点自动回到刚才的缩略图。</p>
         </div>
 
-        <figure class="shot shot--wide">
-          <div class="shot-frame">
-            <img src="images/gather-workspace.png" alt="Gather 文件夹工作区真实截图：侧栏列出欢迎、嵌套笔记与清单，当前笔记高亮，编辑器显示表格预览与保存状态。" width="1184" height="755" loading="lazy" decoding="async">
+        <div class="gallery-toolbar">
+          <div class="filter-bar" role="group" aria-label="按功能分类筛选截图">
+            <button type="button" class="filter-btn active" data-filter="all" aria-pressed="true">全部 <span class="filter-n">22</span></button>
+            <button type="button" class="filter-btn" data-filter="library" aria-pressed="false">文库与引用 <span class="filter-n">5</span></button>
+            <button type="button" class="filter-btn" data-filter="reader" aria-pressed="false">阅读与批注 <span class="filter-n">7</span></button>
+            <button type="button" class="filter-btn" data-filter="companion" aria-pressed="false">笔记 · 翻译 · AI <span class="filter-n">4</span></button>
+            <button type="button" class="filter-btn" data-filter="craft" aria-pressed="false">纸张与工具 <span class="filter-n">6</span></button>
           </div>
-          <figcaption class="shot-caption">
-            <span class="shot-label">06 / Workspace</span>
-            <p>打开一个文件夹就是工作区：侧栏递归列出 Markdown 文稿，嵌套路径可见；切换脏文稿前确认，保存与外部变更仍走原有安全链路。</p>
-          </figcaption>
-        </figure>
-
-        <figure class="shot shot--wide">
-          <div class="shot-frame">
-            <img src="images/gather-search.png" alt="Gather 查找替换真实截图：中文查找面板显示 7 处 Gather 匹配，正文黄色高亮，带区分大小写、正则、整词与全部替换按钮。" width="1184" height="755" loading="lazy" decoding="async">
-          </div>
-          <figcaption class="shot-caption">
-            <span class="shot-label">07 / Find</span>
-            <p><code>Ctrl+F</code> 打开中文查找面板，<code>Ctrl+H</code> 直接进入替换；支持区分大小写、正则与整词，全部替换进入原生撤销栈，一次 <code>Ctrl+Z</code> 即可整体回退。</p>
-          </figcaption>
-        </figure>
-
-        <figure class="shot shot--wide">
-          <div class="shot-frame">
-            <img src="images/gather-workspace-search.png" alt="Gather 工作区搜索真实截图：侧栏显示 8 处 Gather 命中、4 个文稿，点击结果后清单笔记第 4 行激活，光标位于 Gather 前。" width="1184" height="755" loading="lazy" decoding="async">
-          </div>
-          <figcaption class="shot-caption">
-            <span class="shot-label">08 / Search</span>
-            <p><code>Ctrl+Shift+F</code> 跨文稿查找：独立工具进程扫描当前文件夹，支持区分大小写与正则；点击命中打开文稿并把光标放到对应行列，不把搜索状态写回 Markdown。</p>
-          </figcaption>
-        </figure>
-
-        <figure class="shot shot--wide">
-          <div class="shot-frame">
-            <img src="images/gather-reading.png" alt="Gather 阅读模式真实截图：纸色阅读版心、标题、引用、阅读进度线与夜读/返回编辑按钮。" width="1184" height="755" loading="lazy" decoding="async">
-          </div>
-          <figcaption class="shot-caption">
-            <span class="shot-label">09 / Reading</span>
-            <p>阅读模式把工具栏收起，留下 680px 版心与阅读进度；<code>Ctrl+Shift+R</code> 进入，纸色/夜读切换。编辑器只读挂载，退出后撤销历史与光标仍在。</p>
-          </figcaption>
-        </figure>
-
-        <figure class="shot shot--wide">
-          <div class="shot-frame">
-            <img src="images/gather-reading-tools.png" alt="Gather 阅读工具真实截图：文内目录覆盖层、语法高亮代码块、阅读工具栏与导出按钮。" width="1184" height="755" loading="lazy" decoding="async">
-          </div>
-          <figcaption class="shot-caption">
-            <span class="shot-label">10 / Reading tools</span>
-            <p>文内目录、全文查找（Range + CSS Highlight）、代码语法高亮与 PDF/HTML 导出都在阅读 bar；目录与退出按标题源行同步，不把阅读状态写回 Markdown。</p>
-          </figcaption>
-        </figure>
-
-        <p class="shot-note"><span>Note</span> 截图使用公开示例目录与合成文稿，不含真实用户文件；界面为当前 0.1.0 构建，不是概念设计稿。</p>
-      </div>
-    </section>
-
-    <section class="section principles" id="principles" aria-labelledby="principles-title">
-      <div class="frame">
-        <header class="section-head">
-          <p class="section-marker"><span>02</span> Principles</p>
-          <div class="section-heading">
-            <h2 id="principles-title">工具退后一步，<br>作者向前一步。</h2>
-            <p>Gather 不想成为另一个需要被管理的系统。它把写作留在文件里，把修改交还给你，把选择权放回工具之外。</p>
-          </div>
-        </header>
-
-        <div class="principles-layout">
-          <aside class="premise" aria-label="Gather 的默认立场">
-            <p class="micro-label">The quiet contract</p>
-            <blockquote>“文件留在磁盘，修改停在审阅线前。”</blockquote>
-            <p class="premise-copy">写作的最终决定权，始终属于写作者。Gather 只负责把材料摆好、把改动说清，然后后退。</p>
-            <div class="premise-diagram" aria-hidden="true">
-              <span>File</span>
-              <i></i>
-              <span>Diff</span>
-              <i></i>
-              <span>You</span>
-            </div>
-          </aside>
-
-          <ol class="principle-list">
-            <li>
-              <span class="principle-number">01</span>
-              <div class="principle-copy">
-                <div class="principle-title">
-                  <h3>文件优先</h3>
-                  <span>Files first</span>
-                </div>
-                <p>工作区就是你选择的一个文件夹。文稿以普通 Markdown 存在，不依赖 Gather 才能打开；备份、同步与 Git，也继续用你原本的方式。</p>
-              </div>
-            </li>
-            <li>
-              <span class="principle-number">02</span>
-              <div class="principle-copy">
-                <div class="principle-title">
-                  <h3>可审阅的 AI</h3>
-                  <span>Reviewable diffs</span>
-                </div>
-                <p>模型先提交候选改动，Gather 再以 diff 呈现增删。你可以逐处接受、拒绝或整次放弃；没有静默覆盖。完整的审阅流程计划在 0.2 落地。</p>
-              </div>
-            </li>
-            <li>
-              <span class="principle-number">03</span>
-              <div class="principle-copy">
-                <div class="principle-title">
-                  <h3>本地 + BYOK</h3>
-                  <span>Local &amp; your key</span>
-                </div>
-                <p>选择本地 Ollama，或接入自己的模型 Key。Gather 不内置付费 API，不默认把文稿交给云端，也不绑定某个模型供应商。</p>
-              </div>
-            </li>
-            <li>
-              <span class="principle-number">04</span>
-              <div class="principle-copy">
-                <div class="principle-title">
-                  <h3>CLI 一等公民</h3>
-                  <span>CLI, first-class</span>
-                </div>
-                <p>同一套文件，同一条审阅边界。终端既能检查环境，也能导出内容；计划在 0.2 提供的 <code>gather ask</code> 会进入同一个入口。</p>
-              </div>
-            </li>
-          </ol>
+          <p class="gallery-count" id="gallery-count" aria-live="polite">显示 22 / 22 张</p>
         </div>
-      </div>
-    </section>
 
-    <section class="section features" id="features" aria-labelledby="features-title">
-      <div class="frame">
-        <header class="section-head">
-          <p class="section-marker"><span>03</span> Capabilities</p>
-          <div class="section-heading">
-            <h2 id="features-title">每项能力，<br>都留一道确认线。</h2>
-            <p>从磁盘上的文件到终端里的命令，Gather 的工作方式只有一条主线：你始终知道发生了什么，也始终能撤回。</p>
-          </div>
-        </header>
-
-        <div class="feature-grid">
-          <article class="feature-card feature-card--workspace">
-            <header class="card-top">
-              <span class="card-index">01 / Workspace</span>
-              <span class="card-badge">Open format</span>
-            </header>
-            <div class="workspace-art" aria-hidden="true">
-              <svg viewBox="0 0 240 180">
-                <path class="art-line art-line--faint" d="M19 43h71l16 18h114v101H19z"/>
-                <path class="art-line" d="M38 64h72l13 15h89v65H38z"/>
-                <path class="art-line" d="M66 82h73l11 12h45v42H66z"/>
-                <path class="art-line" d="M84 99h43M84 111h61M84 123h34"/>
-                <circle class="art-accent" cx="188" cy="98" r="4"/>
-                <path class="art-line art-line--faint" d="M176 146h33M176 152h19"/>
-              </svg>
-            </div>
-            <div class="card-content">
-              <h3>文件夹，<br>就是工作区。</h3>
-              <p>打开一个文件夹，侧栏列出全部 Markdown 文稿并高亮当前篇；切换前确认未保存内容。Markdown 原文始终留在磁盘上，Git 也能照常工作。</p>
-            </div>
-            <footer class="card-foot">
-              <span>Plain text / portable by default</span>
-              <span class="foot-rule" aria-hidden="true"></span>
-            </footer>
+        <div class="gallery-grid" id="gallery-grid">
+          <article class="g-card" data-cat="library">
+            <button type="button" class="shot-btn" data-shot="library-overview" data-full="images/showcase/library-overview.png" data-source="gallery" data-title="三栏文献库与详情摘要" aria-label="放大查看：三栏文献库与详情摘要">
+              <span class="shot-media"><img src="images/showcase/thumbs/library-overview.png" alt="三栏文献库与右侧详情摘要" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">文库与引用</p><h3 class="g-title">三栏文献库与详情摘要</h3><p class="g-desc">左树右详情，中间文献表按年份、状态与标题排布，右侧直接预览摘要与笔记。</p></div>
+          </article>
+          <article class="g-card" data-cat="library">
+            <button type="button" class="shot-btn" data-shot="library-fulltext" data-full="images/showcase/library-fulltext.png" data-source="gallery" data-title="全文检索与命中片段" aria-label="放大查看：全文检索与命中片段">
+              <span class="shot-media"><img src="images/showcase/thumbs/library-fulltext.png" alt="全文检索 attention 命中 10 篇并显示片段" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">文库与引用</p><h3 class="g-title">全文检索与命中片段</h3><p class="g-desc">FTS5 全文索引搜 <code>attention</code> 命中 10 篇，片段独占一行并标出所在页码。</p></div>
+          </article>
+          <article class="g-card" data-cat="library">
+            <button type="button" class="shot-btn" data-shot="library-citation" data-full="images/showcase/library-citation.png" data-source="gallery" data-title="书目引用与多格式导出" aria-label="放大查看：书目引用与多格式导出">
+              <span class="shot-media"><img src="images/showcase/thumbs/library-citation.png" alt="GB/T 7714 引用预览与 BibTeX RIS CSL 导出" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">文库与引用</p><h3 class="g-title">书目引用与多格式导出</h3><p class="g-desc">GB/T 7714-2015、APA 7、IEEE 三种格式即时切换，BibTeX、RIS、CSL JSON 自由进出。</p></div>
+          </article>
+          <article class="g-card" data-cat="library">
+            <button type="button" class="shot-btn" data-shot="library-tagfilter" data-full="images/showcase/library-tagfilter.png" data-source="gallery" data-title="标签筛选与详情联动" aria-label="放大查看：标签筛选与详情联动">
+              <span class="shot-media"><img src="images/showcase/thumbs/library-tagfilter.png" alt="点击标签筛选出 3 篇论文并显示 LoRA 详情" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">文库与引用</p><h3 class="g-title">标签筛选与详情联动</h3><p class="g-desc">在标签树点选标签后，中间表格收敛为 3 篇匹配文献，右侧同步显示 LoRA 详情。</p></div>
+          </article>
+          <article class="g-card" data-cat="library">
+            <button type="button" class="shot-btn" data-shot="modal-duplicates" data-full="images/showcase/modal-duplicates.png" data-source="gallery" data-title="重复文献检测与合并" aria-label="放大查看：重复文献检测与合并">
+              <span class="shot-media"><img src="images/showcase/thumbs/modal-duplicates.png" alt="查重合并弹窗显示相同 DOI 与相似标题分组" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">文库与引用</p><h3 class="g-title">重复文献检测与合并</h3><p class="g-desc">按相同 DOI、相同 arXiv ID 与相似标题分组提示，合并前逐组确认，不悄悄删库。</p></div>
           </article>
 
-          <article class="feature-card feature-card--ai">
-            <header class="card-top">
-              <span class="card-index">02 / AI editing</span>
-              <span class="card-badge card-badge--future">0.2 · 计划</span>
-            </header>
-            <div class="card-content">
-              <h3>AI 写提案，<br>你写定稿。</h3>
-              <p>AI 的每项修改先以 diff 出现。逐段接受，整次退回，或继续追问。写入只发生在你明确确认之后。</p>
-            </div>
-            <div class="diff-figure" aria-hidden="true">
-              <div class="diff-figure-head">
-                <span>draft.md</span>
-                <span>proposal 01</span>
-              </div>
-              <div class="diff-line diff-line--context">
-                <span>12</span>
-                <span>写作把散落的念头</span>
-              </div>
-              <div class="diff-line diff-line--remove">
-                <span>13</span>
-                <span>变成另一种噪音。</span>
-              </div>
-              <div class="diff-line diff-line--add">
-                <span>13</span>
-                <span>收拢成清楚的句子。</span>
-              </div>
-              <div class="diff-figure-foot">
-                <span class="diff-signal" aria-hidden="true"></span>
-                等待你的审阅
-              </div>
-            </div>
-            <footer class="card-foot">
-              <span>Review required</span>
-              <span class="foot-rule" aria-hidden="true"></span>
-            </footer>
+          <article class="g-card" data-cat="reader">
+            <button type="button" class="shot-btn" data-shot="reader-hero" data-full="images/showcase/reader-hero.png" data-source="gallery" data-title="智能目录与区域框选" aria-label="放大查看：智能目录与区域框选">
+              <span class="shot-media"><img src="images/showcase/thumbs/reader-hero.png" alt="阅读器主界面：智能目录、区域框与按页批注" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">阅读与批注</p><h3 class="g-title">智能目录与区域框选</h3><p class="g-desc">左栏大纲精确到 3.2 小节，正文 Figure 1 用墨青细框标出，右栏按页列出批注。</p></div>
+          </article>
+          <article class="g-card" data-cat="reader">
+            <button type="button" class="shot-btn" data-shot="reader-bubble" data-full="images/showcase/reader-bubble.png" data-source="gallery" data-title="跨行划词与七色气泡" aria-label="放大查看：跨行划词与七色气泡">
+              <span class="shot-media"><img src="images/showcase/thumbs/reader-bubble.png" alt="三行蓝色选区与七色批注气泡" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">阅读与批注</p><h3 class="g-title">跨行划词与七色气泡</h3><p class="g-desc">七色色板、Edge 中文译文草稿与笔记、引用、翻译、解释四个动作集中呈现，底部按钮整齐不折行。</p></div>
+          </article>
+          <article class="g-card" data-cat="reader">
+            <button type="button" class="shot-btn" data-shot="reader-find" data-full="images/showcase/reader-find.png" data-source="gallery" data-title="页内查找逐处定位" aria-label="放大查看：页内查找逐处定位">
+              <span class="shot-media"><img src="images/showcase/thumbs/reader-find.png" alt="页内查找 multi-head attention 8 处命中" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">阅读与批注</p><h3 class="g-title">页内查找逐处定位</h3><p class="g-desc"><code>multi-head attention</code> 实测 8 处命中，查找框显示 <code>4/8</code>，当前命中色阶更深。</p></div>
+          </article>
+          <article class="g-card" data-cat="reader">
+            <button type="button" class="shot-btn" data-shot="reader-figures" data-full="images/showcase/reader-figures.png" data-source="gallery" data-title="Figure 与 Table 索引" aria-label="放大查看：Figure 与 Table 索引">
+              <span class="shot-media"><img src="images/showcase/thumbs/reader-figures.png" alt="左栏 6 条图表索引与第 8 页表格框选" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">阅读与批注</p><h3 class="g-title">Figure 与 Table 索引</h3><p class="g-desc">自动提取 6 条图表标题，去掉重复前缀并按 135 字词边界截断，一键跳至对应页。</p></div>
+          </article>
+          <article class="g-card" data-cat="reader">
+            <button type="button" class="shot-btn" data-shot="reader-refs" data-full="images/showcase/reader-refs.png" data-source="gallery" data-title="参考文献查库命中" aria-label="放大查看：参考文献查库命中">
+              <span class="shot-media"><img src="images/showcase/thumbs/reader-refs.png" alt="参考文献 [46] 显示已在库中" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">阅读与批注</p><h3 class="g-title">参考文献查库命中</h3><p class="g-desc">解析文末参考文献并反查本地文库，已在库中的条目直接标出，方便顺藤摸瓜。</p></div>
+          </article>
+          <article class="g-card" data-cat="reader">
+            <button type="button" class="shot-btn" data-shot="reader-thumbs" data-full="images/showcase/reader-thumbs.png" data-source="gallery" data-title="页面缩略图导航" aria-label="放大查看：页面缩略图导航">
+              <span class="shot-media"><img src="images/showcase/thumbs/reader-thumbs.png" alt="左栏页面缩略图显示第 1、2、3 页与当前页选中框" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">阅读与批注</p><h3 class="g-title">页面缩略图导航</h3><p class="g-desc">左栏可切换大纲、缩略图、图表、参考文献与批注五个视图，缩略图懒加载不卡滚动。</p></div>
+          </article>
+          <article class="g-card" data-cat="reader">
+            <button type="button" class="shot-btn" data-shot="reader-split" data-full="images/showcase/reader-split.png" data-source="gallery" data-title="双篇分屏与同步缩放" aria-label="放大查看：双篇分屏与同步缩放">
+              <span class="shot-media"><img src="images/showcase/thumbs/reader-split.png" alt="左右分屏对照 Attention 与 BERT 并开启同步缩放" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">阅读与批注</p><h3 class="g-title">双篇分屏与同步缩放</h3><p class="g-desc">两个阅读标签并排对照，比例锁联动缩放，写综述时不用在两个窗口间来回切。</p></div>
           </article>
 
-          <article class="feature-card feature-card--models">
-            <header class="card-top">
-              <span class="card-index">03 / Models</span>
-              <span class="card-badge card-badge--future">0.2 · 计划</span>
-            </header>
-            <div class="model-mark" aria-hidden="true">
-              <span class="model-node">Local</span>
-              <i></i>
-              <span class="model-node model-node--accent">BYOK</span>
-            </div>
-            <div class="card-content">
-              <h3>本地或自带 Key，<br>由你接入。</h3>
-              <p>连接本地 Ollama，或使用自己的模型 Key。没有捆绑的付费 API，也没有锁死的模型路线。</p>
-            </div>
-            <footer class="card-foot">
-              <span>Ollama / bring your own key</span>
-              <span class="foot-rule" aria-hidden="true"></span>
-            </footer>
+          <article class="g-card" data-cat="companion">
+            <button type="button" class="shot-btn" data-shot="reader-notes" data-full="images/showcase/reader-notes.png" data-source="gallery" data-title="按页笔记与引文预览" aria-label="放大查看：按页笔记与引文预览">
+              <span class="shot-media"><img src="images/showcase/thumbs/reader-notes.png" alt="右栏笔记预览与原文引文" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">笔记 · 翻译 · AI</p><h3 class="g-title">按页笔记与引文预览</h3><p class="g-desc">右栏按页码归拢批注，每条保留原文引文与笔记正文，支持快速回到所在页。</p></div>
+          </article>
+          <article class="g-card" data-cat="companion">
+            <button type="button" class="shot-btn" data-shot="reader-backlink" data-full="images/showcase/reader-backlink.png" data-source="gallery" data-title="深链回跳精确描框" aria-label="放大查看：深链回跳精确描框">
+              <span class="shot-media"><img src="images/showcase/thumbs/reader-backlink.png" alt="回跳后三个墨青细框框住第 8 页三行原文" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">笔记 · 翻译 · AI</p><h3 class="g-title">深链回跳精确描框</h3><p class="g-desc">从右栏「回跳原文 · P.8」跳回正文，合并后的 3 个整行矩形干净框住目标句。</p></div>
+          </article>
+          <article class="g-card" data-cat="companion">
+            <button type="button" class="shot-btn" data-shot="reader-translate" data-full="images/showcase/reader-translate.png" data-source="gallery" data-title="Edge 翻译与术语表" aria-label="放大查看：Edge 翻译与术语表">
+              <span class="shot-media"><img src="images/showcase/thumbs/reader-translate.png" alt="翻译面板 Edge 译文、缓存标记与术语命中" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">笔记 · 翻译 · AI</p><h3 class="g-title">Edge 翻译与术语表</h3><p class="g-desc">真实 Edge 通道返回中文译文并命中本地缓存，术语表把专业词锁成统一译法。</p></div>
+          </article>
+          <article class="g-card" data-cat="companion">
+            <button type="button" class="shot-btn" data-shot="reader-ai" data-full="images/showcase/reader-ai.png" data-source="gallery" data-title="本地规则速览（非大模型）" aria-label="放大查看：本地规则速览">
+              <span class="shot-media"><img src="images/showcase/thumbs/reader-ai.png" alt="AI 面板显示本地规则速览及按页摘录" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">笔记 · 翻译 · AI</p><h3 class="g-title">本地规则速览（非大模型）</h3><p class="g-desc">未配 Key 时的真实状态：明确标注非大模型生成，只从当前页提取带页码的关键句。</p></div>
           </article>
 
-          <article class="feature-card feature-card--cli">
-            <header class="card-top">
-              <span class="card-index">04 / CLI</span>
-              <span class="card-badge">0.1.0 · 可用</span>
-            </header>
-            <div class="card-content">
-              <h3>终端，<br>同样完整。</h3>
-              <p><code>gather doctor</code> 检查环境，<code>gather export</code> 输出 HTML，<code>gather new</code> 创建文稿。命令与桌面端共用同一套核心；AI 审阅命令仍在 0.2 计划。</p>
-            </div>
-            <div class="prompt-figure" aria-hidden="true">
-              <span>$</span>
-              <span>gather doctor</span>
-              <i></i>
-            </div>
-            <footer class="card-foot">
-              <span>First-class terminal</span>
-              <span class="foot-rule" aria-hidden="true"></span>
-            </footer>
+          <article class="g-card" data-cat="craft">
+            <button type="button" class="shot-btn" data-shot="reader-sepia" data-full="images/showcase/reader-sepia.png" data-source="gallery" data-title="暖黄 sepia 纸色" aria-label="放大查看：暖黄 sepia 纸色">
+              <span class="shot-media"><img src="images/showcase/thumbs/reader-sepia.png" alt="暖黄 sepia 纸色阅读界面" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">纸张与工具</p><h3 class="g-title">暖黄 sepia 纸色</h3><p class="g-desc">底色 <code>#f7ecd5</code> 配合柔和滤镜，让白底论文变成接近书刊的浅奶油纸面。</p></div>
           </article>
-
-          <article class="feature-card feature-card--safety">
-            <header class="card-top">
-              <span class="card-index">05 / Safety</span>
-              <span class="card-badge">0.1.0 · 已验证</span>
-            </header>
-            <div class="safety-mark" aria-hidden="true">
-              <span><b>SHA-256</b><i>match</i></span>
-              <span><b>atomic write</b><i>fsync</i></span>
-              <span><b>recovery snapshot</b><i>ready</i></span>
-            </div>
-            <div class="card-content">
-              <h3>每一次保存，<br>先过一道确认线。</h3>
-              <p>保存前比较内容指纹，外部修改时拒绝覆盖；写入走临时文件、fsync 与原子替换；未保存内容有恢复快照。Markdown 仍是可移植的纯文本。</p>
-            </div>
-            <footer class="card-foot">
-              <span>Conflict guard / Snapshot recovery</span>
-              <span class="foot-rule" aria-hidden="true"></span>
-            </footer>
+          <article class="g-card" data-cat="craft">
+            <button type="button" class="shot-btn" data-shot="reader-parchment" data-full="images/showcase/reader-parchment.png" data-source="gallery" data-title="羊皮纸 parchment 纸色" aria-label="放大查看：羊皮纸 parchment 纸色">
+              <span class="shot-media"><img src="images/showcase/thumbs/reader-parchment.png" alt="羊皮纸 parchment 纸色阅读界面" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">纸张与工具</p><h3 class="g-title">羊皮纸 parchment 纸色</h3><p class="g-desc">底色 <code>#f0e0c0</code> 加深一层暖色滤镜，适合傍晚与台灯下长时间阅读。</p></div>
           </article>
-
-          <article class="feature-card feature-card--export">
-            <header class="card-top">
-              <span class="card-index">06 / Export</span>
-              <span class="card-badge">0.1.0 · 已验证</span>
-            </header>
-            <div class="card-content">
-              <h3>写下的内容，<br>可以带得走。</h3>
-              <p>桌面端把当前文稿导出为 A4 PDF，或含本地图片的独立 HTML。中文、表格与代码块走同一条清洗后的渲染链路；相对路径本地图片会限制在文稿目录内，转为 data URI 后一起带走。</p>
-            </div>
-            <div class="export-preview" aria-hidden="true">
-              <img src="images/gather-pdf-export.png" alt="" width="952" height="1348" loading="lazy" decoding="async">
-              <span class="export-tag">A4 / PDF · 4 pages</span>
-            </div>
-            <footer class="card-foot">
-              <span>PDF / local-image HTML / A4</span>
-              <span class="foot-rule" aria-hidden="true"></span>
-            </footer>
+          <article class="g-card" data-cat="craft">
+            <button type="button" class="shot-btn" data-shot="dark-reader" data-full="images/showcase/dark-reader.png" data-source="gallery" data-title="深色界面与夜间纸色" aria-label="放大查看：深色界面与夜间纸色">
+              <span class="shot-media"><img src="images/showcase/thumbs/dark-reader.png" alt="深色界面与反相保色相的夜间纸色" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">纸张与工具</p><h3 class="g-title">深色界面与夜间纸色</h3><p class="g-desc">界面切换墨青深色令牌，PDF 纸面反相到 <code>#1b1a18</code> 且彩色插图不串色。</p></div>
+          </article>
+          <article class="g-card" data-cat="craft">
+            <button type="button" class="shot-btn" data-shot="modal-quickopen" data-full="images/showcase/modal-quickopen.png" data-source="gallery" data-title="命令面板与快速打开" aria-label="放大查看：命令面板与快速打开">
+              <span class="shot-media"><img src="images/showcase/thumbs/modal-quickopen.png" alt="Ctrl+K 命令面板输入 attention 的结果" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">纸张与工具</p><h3 class="g-title">命令面板与快速打开</h3><p class="g-desc">一处入口同时搜文献和执行命令，键盘上下选择、Enter 打开、Esc 关闭。</p></div>
+          </article>
+          <article class="g-card" data-cat="craft">
+            <button type="button" class="shot-btn" data-shot="modal-help" data-full="images/showcase/modal-help.png" data-source="gallery" data-title="快捷键速查面板" aria-label="放大查看：快捷键速查面板">
+              <span class="shot-media"><img src="images/showcase/thumbs/modal-help.png" alt="快捷键速查弹窗分组列出按键" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">纸张与工具</p><h3 class="g-title">快捷键速查面板</h3><p class="g-desc">由快捷键注册表实时渲染，自动拒绝 Ctrl+Space 等保留键并检测作用域冲突。</p></div>
+          </article>
+          <article class="g-card" data-cat="craft">
+            <button type="button" class="shot-btn" data-shot="settings-view" data-full="images/showcase/settings-view.png" data-source="gallery" data-title="外观、翻译与 AI 设置" aria-label="放大查看：外观、翻译与 AI 设置">
+              <span class="shot-media"><img src="images/showcase/thumbs/settings-view.png" alt="设置页展示纸张主题、翻译术语表与 DeepSeek 模型预设" width="1440" height="900" loading="lazy" decoding="async"><span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span></span>
+            </button>
+            <div class="g-body"><p class="g-kicker">纸张与工具</p><h3 class="g-title">外观、翻译与 AI 设置</h3><p class="g-desc">同一页管理纸张主题、翻译保留原词与术语表、DeepSeek 等模型预设，Key 加密保存。</p></div>
           </article>
         </div>
       </div>
     </section>
 
-    <section class="section cli" id="cli" aria-labelledby="cli-title">
-      <div class="cli-gridlines" aria-hidden="true"></div>
-      <div class="frame">
-        <header class="section-head section-head--inverse">
-          <p class="section-marker"><span>04</span> CLI</p>
-          <div class="section-heading">
-            <h2 id="cli-title">命令行里，<br>也有同一张书桌。</h2>
-            <p>Gather 的 CLI 是一等入口，不是桌面端的配件。它读写同一批文件，也遵守同一条审阅边界。</p>
+    <section class="section section-alt" id="architecture" aria-labelledby="arch-title">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <span class="section-index">06</span>
+            <div>
+              <p class="eyebrow">ARCHITECTURE &amp; PRIVACY</p>
+              <h2 class="section-title" id="arch-title">多窗口共享后端，本地磁盘做唯一事实源</h2>
+            </div>
           </div>
-        </header>
+          <p class="section-lead prose">新窗口不是另起一个孤岛，而是接入同一个主进程后端。多个窗口同时改库通过事件广播保持一致，PDF 用自定义协议流式传输，密码与 API Key 交给系统加密存储。</p>
+        </div>
 
-        <div class="cli-layout">
-          <aside class="cli-aside">
-            <p class="micro-label">First-class terminal</p>
-            <p class="cli-statement">从环境检查到内容导出，再到计划中的 AI 修改，所有路径都从同一个本地工作区出发。</p>
-            <dl class="cli-facts">
+        <div class="arch-grid">
+          <div class="arch-card">
+            <svg class="arch-svg" viewBox="0 0 760 496" role="img" aria-labelledby="arch-svg-title arch-svg-desc">
+              <title id="arch-svg-title">Gather 进程与数据架构图</title>
+              <desc id="arch-svg-desc">上方三个沙箱渲染窗口经 contextBridge 与 IPC 连接主进程单实例共享后端；主进程下方连接本地 SQLite WAL、PDF 原文件与 Markdown 笔记；虚线下方是仅在用户主动触发时才访问的外部元数据、翻译与大模型服务，以及不出本机的 Ollama。</desc>
+              <defs>
+                <marker id="arch-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M1 1l6 3-6 3" fill="none" stroke="context-stroke" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                </marker>
+              </defs>
+
+              <rect class="a-band" x="16" y="14" width="728" height="96" rx="8"/>
+              <text class="a-label" x="32" y="36">多窗口渲染层 · Chromium 沙箱渲染器（contextIsolation + sandbox + CSP）</text>
+              <rect class="a-sub" x="32" y="48" width="224" height="48" rx="4"/>
+              <text class="a-text" x="46" y="70">窗口 A · 文库与标签页</text>
+              <text class="a-subtext" x="46" y="87">React 19 + 虚拟滚动文献表</text>
+              <rect class="a-sub" x="268" y="48" width="224" height="48" rx="4"/>
+              <text class="a-text" x="282" y="70">窗口 B · 阅读与分屏</text>
+              <text class="a-subtext" x="282" y="87">PDF.js 5.4 流式渲染画布</text>
+              <rect class="a-sub" x="504" y="48" width="224" height="48" rx="4"/>
+              <text class="a-text" x="518" y="70">窗口 C · 对照与批注</text>
+              <text class="a-subtext" x="518" y="87">独立标签与视图状态</text>
+
+              <path class="a-line" d="M144 110v22M616 110v22" marker-end="url(#arch-arrow)"/>
+              <text class="a-mid" x="380" y="129" text-anchor="middle">contextBridge 白名单 IPC · 库变更事件广播</text>
+
+              <rect class="a-band a-band-accent" x="16" y="138" width="728" height="96" rx="8"/>
+              <text class="a-label" x="32" y="160">主进程 · 单实例共享后端（单实例锁，多窗口共用一份数据库连接）</text>
+              <rect class="a-sub" x="32" y="172" width="224" height="48" rx="4"/>
+              <text class="a-text" x="46" y="194">SQLite 数据与检索服务</text>
+              <text class="a-subtext" x="46" y="211">元数据 / 批注 / 查重 / FTS5</text>
+              <rect class="a-sub" x="268" y="172" width="224" height="48" rx="4"/>
+              <text class="a-text" x="282" y="194">gather-pdf:// 协议流</text>
+              <text class="a-subtext" x="282" y="211">HTTP Range 分段读取原文件</text>
+              <rect class="a-sub" x="504" y="172" width="224" height="48" rx="4"/>
+              <text class="a-text" x="518" y="194">safeStorage 与文件守卫</text>
+              <text class="a-subtext" x="518" y="211">密钥加密 / 快照 / 冲突拒绝</text>
+
+              <path class="a-line" d="M144 234v30M380 234v30M616 234v30" marker-end="url(#arch-arrow)"/>
+
+              <rect class="a-box" x="16" y="270" width="234" height="76" rx="8"/>
+              <text class="a-text" x="32" y="295">SQLite WAL 数据库</text>
+              <text class="a-subtext" x="32" y="314">用户目录下的本地库文件</text>
+              <text class="a-subtext" x="32" y="332">事务写入，FTS5 全文索引</text>
+
+              <rect class="a-box" x="263" y="270" width="234" height="76" rx="8"/>
+              <text class="a-text" x="279" y="295">PDF 原文件与页缓存</text>
+              <text class="a-subtext" x="279" y="314">只读原文件，不改写源 PDF</text>
+              <text class="a-subtext" x="279" y="332">解析与缩略图缓存可重建</text>
+
+              <rect class="a-box" x="510" y="270" width="234" height="76" rx="8"/>
+              <text class="a-text" x="526" y="295">Markdown 笔记与快照</text>
+              <text class="a-subtext" x="526" y="314">外部修改前比对哈希拒绝覆盖</text>
+              <text class="a-subtext" x="526" y="332">崩溃未保存内容自动恢复</text>
+
+              <path class="a-dash" d="M16 372h728"/>
+              <text class="a-mid" x="16" y="366">网络边界：以下联网请求仅在用户主动检索、翻译或提问时发出（SSRF 校验 + http/https 白名单）</text>
+              <path class="a-dash" d="M102 346v18M380 346v18M658 346v18"/>
+
+              <rect class="a-ext" x="16" y="386" width="172" height="88" rx="4"/>
+              <text class="a-text" x="28" y="410">开放元数据源</text>
+              <text class="a-subtext" x="28" y="430">Crossref / arXiv</text>
+              <text class="a-subtext" x="28" y="447">Semantic Scholar</text>
+              <text class="a-subtext" x="28" y="464">OpenAlex / Unpaywall</text>
+
+              <rect class="a-ext" x="202" y="386" width="172" height="88" rx="4"/>
+              <text class="a-text" x="214" y="410">翻译服务</text>
+              <text class="a-subtext" x="214" y="430">Edge（免费通道）</text>
+              <text class="a-subtext" x="214" y="447">MyMemory</text>
+              <text class="a-subtext" x="214" y="464">OpenAI 兼容接口</text>
+
+              <rect class="a-ext" x="388" y="386" width="172" height="88" rx="4"/>
+              <text class="a-text" x="400" y="410">BYOK 云端模型</text>
+              <text class="a-subtext" x="400" y="430">DeepSeek / OpenAI</text>
+              <text class="a-subtext" x="400" y="447">Moonshot / OpenRouter</text>
+              <text class="a-subtext" x="400" y="464">SiliconFlow 等预设</text>
+
+              <rect class="a-box" x="574" y="386" width="170" height="88" rx="4"/>
+              <text class="a-text" x="586" y="410">本地 Ollama</text>
+              <text class="a-subtext" x="586" y="430">127.0.0.1 本机回环</text>
+              <text class="a-subtext" x="586" y="447">论文内容不出本机</text>
+              <text class="a-subtext" x="586" y="464">适合离线隐私场景</text>
+            </svg>
+          </div>
+
+          <div class="privacy-panel">
+            <h3 class="feature-subtitle">隐私与安全不是开关，是默认值</h3>
+            <ul class="spec-list">
+              <li class="spec-item">
+                <svg class="icon spec-icon" aria-hidden="true"><use href="#i-shield"/></svg>
+                <div><strong>默认零上传、零遥测</strong><p>不加账号体系，不建云端文库。你的库只有在你主动导出或点击联网功能时才离开磁盘。</p></div>
+              </li>
+              <li class="spec-item">
+                <svg class="icon spec-icon" aria-hidden="true"><use href="#i-link"/></svg>
+                <div><strong>SSRF 防护与协议收敛</strong><p>网络请求统一走校验层，拦截内网元数据端点滥用；外链跳转限定 <code>http</code> / <code>https</code>。</p></div>
+              </li>
+              <li class="spec-item">
+                <svg class="icon spec-icon" aria-hidden="true"><use href="#i-layers"/></svg>
+                <div><strong>渲染器最小权限</strong><p>开启 <code>contextIsolation</code> 与 <code>sandbox</code>，渲染层只拿得到 <code>contextBridge</code> 暴露的白名单方法。</p></div>
+              </li>
+              <li class="spec-item">
+                <svg class="icon spec-icon" aria-hidden="true"><use href="#i-note"/></svg>
+                <div><strong>文稿安全继承自 0.1</strong><p>外部修改不静默覆盖、崩溃快照可恢复、回收站软删除可撤销，写作底座同样诚实可靠。</p></div>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="writing" aria-labelledby="writing-title">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <span class="section-index">07</span>
+            <div>
+              <p class="eyebrow">SAFE MARKDOWN FOUNDATION · v0.1.0</p>
+              <h2 class="section-title" id="writing-title">写作与文件安全底座</h2>
+            </div>
+          </div>
+          <p class="section-lead prose">0.3.0 的文献工作台不是推倒重来，而是长在 0.1.0 已经验证过的写作底座上。Markdown 编辑器、崩溃恢复、外部修改冲突保护与 PDF / HTML 导出都还在。下面四张图摄于已发布的 <strong>0.1.0</strong>，不是 0.3.0 新界面。</p>
+        </div>
+
+        <div class="duo-grid old-shots">
+          <figure class="figure-card">
+            <a class="shot-link" href="images/gather-editor.png" target="_blank" rel="noopener" aria-label="在新标签页查看 0.1.0 编辑器原图">
+              <span class="shot-frame"><img src="images/gather-editor.png" alt="0.1.0 Markdown 编辑器与文件树界面（摄于 0.1.0）" width="2560" height="1800" loading="lazy" decoding="async"></span>
+            </a>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="version-tag">摄于 0.1.0</span><span class="fig-cap-text">工作区文件夹即开即用，Markdown 源文件与实时预览并排。</span></span></figcaption>
+          </figure>
+          <figure class="figure-card">
+            <a class="shot-link" href="images/gather-recovery.png" target="_blank" rel="noopener" aria-label="在新标签页查看 0.1.0 崩溃恢复界面原图">
+              <span class="shot-frame"><img src="images/gather-recovery.png" alt="0.1.0 崩溃恢复界面（摄于 0.1.0）" width="2560" height="1800" loading="lazy" decoding="async"></span>
+            </a>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="version-tag">摄于 0.1.0</span><span class="fig-cap-text">进程异常退出后重开，未保存草稿从恢复快照找回。</span></span></figcaption>
+          </figure>
+          <figure class="figure-card">
+            <a class="shot-link" href="images/gather-external-change.png" target="_blank" rel="noopener" aria-label="在新标签页查看 0.1.0 外部修改保护界面原图">
+              <span class="shot-frame"><img src="images/gather-external-change.png" alt="0.1.0 外部修改拒绝静默覆盖界面（摄于 0.1.0）" width="2560" height="1800" loading="lazy" decoding="async"></span>
+            </a>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="version-tag">摄于 0.1.0</span><span class="fig-cap-text">检测到磁盘文件被外部改过，拒绝静默覆盖并给出对照选择。</span></span></figcaption>
+          </figure>
+          <figure class="figure-card">
+            <a class="shot-link" href="images/gather-pdf-export.png" target="_blank" rel="noopener" aria-label="在新标签页查看 0.1.0 PDF 导出界面原图">
+              <span class="shot-frame"><img src="images/gather-pdf-export.png" alt="0.1.0 A4 PDF 导出效果（摄于 0.1.0）" width="2560" height="1800" loading="lazy" decoding="async"></span>
+            </a>
+            <figcaption class="fig-cap"><span class="fig-cap-left"><span class="version-tag">摄于 0.1.0</span><span class="fig-cap-text">阅读模式排版导出 A4 PDF 与含本地图片的 HTML。</span></span></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="download" aria-labelledby="download-title">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <span class="section-index">08</span>
+            <div>
+              <p class="eyebrow">DOWNLOAD &amp; BUILD FROM SOURCE</p>
+              <h2 class="section-title" id="download-title">下载公开版，或从源码构建 0.3.0</h2>
+            </div>
+          </div>
+          <p class="section-lead prose">这里把话说清楚：GitHub Releases 目前只提供 <strong>v0.1.0</strong> 安装包。想要上方展示的文献阅读器、批注回跳与 AI 伴读，请从 <code>main</code> 分支或 tag <code>v0.3.0</code> 本地构建。</p>
+        </div>
+
+        <div class="download-grid">
+          <article class="dl-card">
+            <div class="dl-head">
               <div>
-                <dt>Files</dt>
-                <dd>同一个本地工作区</dd>
+                <p class="dl-kicker">GITHUB RELEASES · 已发布</p>
+                <h3 class="dl-title">公开安装包 v0.1.0</h3>
               </div>
+              <a class="text-link" href="https://github.com/hhxpoint/gather/releases/tag/v0.1.0" target="_blank" rel="noopener">Release 页面 <svg class="icon icon-xs" aria-hidden="true"><use href="#i-arrow-ne"/></svg></a>
+            </div>
+            <p class="dl-desc">包含 Markdown 写作工作台全部能力。注意：v0.1.0 <strong>不含</strong> 0.3 的文献库与 PDF 批注阅读器。</p>
+
+            <ul class="asset-list">
+              <li class="asset-row">
+                <div class="asset-info">
+                  <span class="asset-name">Windows NSIS 安装版</span>
+                  <code class="asset-file">Gather-Setup-0.1.0.exe</code>
+                  <span class="asset-meta">107,158,569 B · 约 102.2 MiB</span>
+                </div>
+                <a class="btn btn-primary btn-sm" href="https://github.com/hhxpoint/gather/releases/download/v0.1.0/Gather-Setup-0.1.0.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+              </li>
+              <li class="asset-row">
+                <div class="asset-info">
+                  <span class="asset-name">Windows 便携版</span>
+                  <code class="asset-file">Gather-Portable-0.1.0.exe</code>
+                  <span class="asset-meta">97,381,791 B · 约 92.9 MiB · 单文件免安装</span>
+                </div>
+                <a class="btn btn-secondary btn-sm" href="https://github.com/hhxpoint/gather/releases/download/v0.1.0/Gather-Portable-0.1.0.exe">下载</a>
+              </li>
+              <li class="asset-row">
+                <div class="asset-info">
+                  <span class="asset-name">Linux AppImage</span>
+                  <code class="asset-file">Gather-0.1.0-linux-x86_64.AppImage</code>
+                  <span class="asset-meta">124,429,206 B · 约 118.7 MiB · 需 chmod +x</span>
+                </div>
+                <a class="btn btn-secondary btn-sm" href="https://github.com/hhxpoint/gather/releases/download/v0.1.0/Gather-0.1.0-linux-x86_64.AppImage">下载</a>
+              </li>
+              <li class="asset-row">
+                <div class="asset-info">
+                  <span class="asset-name">Linux deb 包</span>
+                  <code class="asset-file">Gather-0.1.0-linux-amd64.deb</code>
+                  <span class="asset-meta">96,983,944 B · 约 92.5 MiB · Debian / Ubuntu</span>
+                </div>
+                <a class="btn btn-secondary btn-sm" href="https://github.com/hhxpoint/gather/releases/download/v0.1.0/Gather-0.1.0-linux-amd64.deb">下载</a>
+              </li>
+            </ul>
+
+            <details class="hash-details">
+              <summary>查看四个安装包的 SHA-256 与一键复制</summary>
+              <ul class="hash-list">
+                <li class="hash-row"><div class="hash-text"><span class="hash-name">Gather-Setup-0.1.0.exe</span><code class="hash-code">0f1f3f7b6586dfb53137dc53cf87876e959a4235a0ea204f3ca6b7c4e0525ca6</code></div><button type="button" class="copy-btn" data-copy="0f1f3f7b6586dfb53137dc53cf87876e959a4235a0ea204f3ca6b7c4e0525ca6"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>复制</span></button></li>
+                <li class="hash-row"><div class="hash-text"><span class="hash-name">Gather-Portable-0.1.0.exe</span><code class="hash-code">5329527a6c4c1517f03b98839d247505a58620bd6fee965518338fa717e0450c</code></div><button type="button" class="copy-btn" data-copy="5329527a6c4c1517f03b98839d247505a58620bd6fee965518338fa717e0450c"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>复制</span></button></li>
+                <li class="hash-row"><div class="hash-text"><span class="hash-name">Gather-0.1.0-linux-x86_64.AppImage</span><code class="hash-code">6b46b26277887afd601e53f3c5640e32f898cada964afa19f60caa0533f4756d</code></div><button type="button" class="copy-btn" data-copy="6b46b26277887afd601e53f3c5640e32f898cada964afa19f60caa0533f4756d"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>复制</span></button></li>
+                <li class="hash-row"><div class="hash-text"><span class="hash-name">Gather-0.1.0-linux-amd64.deb</span><code class="hash-code">ee5f8881da0c35e3c44c221656de0485cc9ff4488a4e64e9310e658400b7457b</code></div><button type="button" class="copy-btn" data-copy="ee5f8881da0c35e3c44c221656de0485cc9ff4488a4e64e9310e658400b7457b"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>复制</span></button></li>
+              </ul>
+              <p class="hash-extra"><a class="text-link" href="https://github.com/hhxpoint/gather/releases/download/v0.1.0/SHA256SUMS.txt">下载官方 SHA256SUMS.txt（377 B） <svg class="icon icon-xs" aria-hidden="true"><use href="#i-arrow-ne"/></svg></a></p>
+            </details>
+
+            <div class="notice">
+              <p><strong>未签名与未实测提示：</strong>安装包没有代码签名证书。Windows SmartScreen 可能提示「未知发布者」，核对上方哈希一致后再选择「仍要运行」。安装包不支持自动更新；Linux 图形会话未实测。</p>
+            </div>
+
+            <div class="code-block">
+              <div class="code-head"><span>校验文件完整性（与清单比对）</span><button type="button" class="copy-btn" data-copy-target="#verify-cmd"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>复制</span></button></div>
+              <pre><code id="verify-cmd"># PowerShell（把哈希与上面列表逐项比对）
+Get-FileHash .\Gather-Setup-0.1.0.exe -Algorithm SHA256
+
+# Linux（把 SHA256SUMS.txt 与安装包放同一目录）
+sha256sum -c --ignore-missing SHA256SUMS.txt</code></pre>
+            </div>
+          </article>
+
+          <article class="dl-card dl-card-accent" id="build-030">
+            <div class="dl-head">
               <div>
-                <dt>Review</dt>
-                <dd>写入前仍由你确认</dd>
+                <p class="dl-kicker">SOURCE BUILD · 文献工作台</p>
+                <h3 class="dl-title">从源码运行 0.3.0</h3>
               </div>
-              <div>
-                <dt>Access</dt>
-                <dd>0.1.0 · 源码可用</dd>
-              </div>
-            </dl>
-            <a class="text-link text-link--inverse" href="https://github.com/hhxpoint/gather/tree/main/packages/cli" target="_blank" rel="noopener noreferrer">
-              查看 CLI 源码
-              <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-ne"/></svg>
-            </a>
-          </aside>
-
-          <ol class="command-list">
-            <li class="command-item">
-              <div class="command-meta">
-                <span class="command-number">01</span>
-                <span class="phase-label">0.1.0 · 已可用</span>
-              </div>
-              <div class="command-content">
-                <div class="command-line">
-                  <span class="command-prompt" aria-hidden="true">$</span>
-                  <code>gather doctor</code>
-                  <button class="copy-button copy-button--inverse" type="button" data-copy="gather doctor" aria-label="复制命令：gather doctor">
-                    <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-copy"/></svg>
-                    <span class="copy-label">复制</span>
-                  </button>
-                </div>
-                <p>检查 Node、平台、当前工作目录与 AI 配置边界。先弄清环境，再开始写作。</p>
-              </div>
-            </li>
-
-            <li class="command-item">
-              <div class="command-meta">
-                <span class="command-number">02</span>
-                <span class="phase-label">0.1.0 · 已可用</span>
-              </div>
-              <div class="command-content">
-                <div class="command-line">
-                  <span class="command-prompt" aria-hidden="true">$</span>
-                  <code>gather export draft.md --format html -o draft.html</code>
-                  <button class="copy-button copy-button--inverse" type="button" data-copy="gather export draft.md --format html -o draft.html" aria-label="复制命令：gather export draft.md --format html -o draft.html">
-                    <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-copy"/></svg>
-                    <span class="copy-label">复制</span>
-                  </button>
-                </div>
-                <p>把 Markdown 导出为独立 HTML。桌面端已支持 PDF 与含本地图片的 HTML；CLI 目前仍只支持 HTML，DOCX 尚未实现。</p>
-              </div>
-            </li>
-
-            <li class="command-item command-item--planned">
-              <div class="command-meta">
-                <span class="command-number">03</span>
-                <span class="phase-label phase-label--future">0.2 · 计划中</span>
-              </div>
-              <div class="command-content">
-                <div class="command-line">
-                  <span class="command-prompt" aria-hidden="true">$</span>
-                  <code>gather ask <span class="command-string">"收紧第二段，但保留语气"</span></code>
-                </div>
-                <p>把写作请求交给 Ollama 或自有 Key 的模型。提案进入 diff 审阅，不直接覆盖文件。此命令尚未实现，计划于 0.2 提供。</p>
-                <div class="command-flow" aria-hidden="true">
-                  <span>Proposal</span>
-                  <i>→</i>
-                  <span>Diff</span>
-                  <i>→</i>
-                  <span>Your call</span>
-                </div>
-              </div>
-            </li>
-          </ol>
-        </div>
-
-        <p class="cli-footnote">
-          <span>Note</span>
-          0.1.0 的 CLI 已能从源码运行，但尚无公开发行版、二进制或 npm 包。<code>doctor</code>、<code>new</code> 与 <code>export</code> 已在 Windows 实测并通过双平台 CI；<code>ask</code> 属于 0.2 计划。
-        </p>
-        <noscript><p class="cli-noscript">JavaScript 未启用：命令文本可直接选中复制。</p></noscript>
-      </div>
-    </section>
-
-    <section class="section downloads" id="download" aria-labelledby="download-title">
-      <div class="frame">
-        <header class="section-head">
-          <p class="section-marker"><span>05</span> Builds</p>
-          <div class="section-heading">
-            <h2 id="download-title">现在可以下载，<br>Gather 0.1.0。</h2>
-            <p>Windows 安装版/便携版与 Linux AppImage/deb 已发布为未签名的 Gather 0.1.0，下载直接指向 GitHub Release 中的真实资产。签名、自动更新、Linux 图形会话与 IME 矩阵仍未完成；未签名产物不等同于生产签名版。</p>
-          </div>
-        </header>
-
-        <div class="release-status-bar">
-          <span class="micro-label">Release channel</span>
-          <span>GitHub Releases</span>
-          <span class="release-status-bar-state"><i class="status-dot" aria-hidden="true"></i>v0.1.0 · 已发布（未签名）</span>
-        </div>
-
-        <div class="release-manifest">
-          <div class="manifest-head" aria-hidden="true">
-            <span>Distribution</span>
-            <span>Channel</span>
-            <span>Status</span>
-          </div>
-          <ul class="release-list">
-            <li class="release-row">
-              <div class="release-target">
-                <span class="release-glyph" aria-hidden="true">W</span>
-                <div>
-                  <h3>Windows</h3>
-                  <p>Desktop application</p>
-                </div>
-              </div>
-              <p class="release-channel"><span>Channel</span>First release wave</p>
-              <div class="release-state">
-                <span class="release-note">安装版 + 便携版 · 未签名 · x64</span>
-                <div class="release-buttons">
-                  <a class="release-button" href="https://github.com/hhxpoint/gather/releases/download/v0.1.0/Gather-Setup-0.1.0.exe" target="_blank" rel="noopener noreferrer" aria-label="下载 Windows 安装版 Gather Setup 0.1.0，约 102.2 MiB">
-                    <span class="release-button-status is-ready"><i aria-hidden="true"></i>NSIS installer · 102.2 MiB</span>
-                    <span class="release-button-action">Gather-Setup-0.1.0.exe <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-ne"/></svg></span>
-                  </a>
-                  <a class="release-button" href="https://github.com/hhxpoint/gather/releases/download/v0.1.0/Gather-Portable-0.1.0.exe" target="_blank" rel="noopener noreferrer" aria-label="下载 Windows 便携版 Gather Portable 0.1.0，约 92.9 MiB">
-                    <span class="release-button-status is-ready"><i aria-hidden="true"></i>Portable · 92.9 MiB</span>
-                    <span class="release-button-action">Gather-Portable-0.1.0.exe <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-ne"/></svg></span>
-                  </a>
-                </div>
-              </div>
-            </li>
-            <li class="release-row">
-              <div class="release-target">
-                <span class="release-glyph" aria-hidden="true">L</span>
-                <div>
-                  <h3>Linux</h3>
-                  <p>Desktop application</p>
-                </div>
-              </div>
-              <p class="release-channel"><span>Channel</span>First release wave</p>
-              <div class="release-state">
-                <span class="release-note">AppImage + deb · 未签名 · GUI 会话尚未实测</span>
-                <div class="release-buttons">
-                  <a class="release-button" href="https://github.com/hhxpoint/gather/releases/download/v0.1.0/Gather-0.1.0-linux-x86_64.AppImage" target="_blank" rel="noopener noreferrer" aria-label="下载 Linux AppImage Gather 0.1.0 x86_64，约 118.7 MiB">
-                    <span class="release-button-status is-ready"><i aria-hidden="true"></i>AppImage · 118.7 MiB</span>
-                    <span class="release-button-action">Gather-0.1.0-linux-x86_64.AppImage <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-ne"/></svg></span>
-                  </a>
-                  <a class="release-button" href="https://github.com/hhxpoint/gather/releases/download/v0.1.0/Gather-0.1.0-linux-amd64.deb" target="_blank" rel="noopener noreferrer" aria-label="下载 Debian 包 Gather 0.1.0 amd64，约 92.5 MiB">
-                    <span class="release-button-status is-ready"><i aria-hidden="true"></i>Debian package · 92.5 MiB</span>
-                    <span class="release-button-action">Gather-0.1.0-linux-amd64.deb <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-ne"/></svg></span>
-                  </a>
-                </div>
-              </div>
-            </li>
-            <li class="release-row">
-              <div class="release-target">
-                <span class="release-glyph release-glyph--code" aria-hidden="true">&gt;_</span>
-                <div>
-                  <h3>CLI</h3>
-                  <p>Terminal workspace</p>
-                </div>
-              </div>
-              <p class="release-channel"><span>Channel</span>First release wave</p>
-              <div class="release-state">
-                <span class="release-note"><code>doctor</code> / <code>new</code> / <code>export</code> 源码可用；无独立二进制</span>
-                <a class="release-button" href="https://github.com/hhxpoint/gather#cli-示例" target="_blank" rel="noopener noreferrer" aria-label="查看 Gather CLI 源码与用法">
-                  <span class="release-button-status"><i aria-hidden="true"></i>Source only</span>
-                  <span class="release-button-action">CLI in repository <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-ne"/></svg></span>
-                </a>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        <p class="manifest-caption">下载直接指向 GitHub Release <a href="https://github.com/hhxpoint/gather/releases/tag/v0.1.0" target="_blank" rel="noopener noreferrer">v0.1.0</a>；站点不托管二进制。所有产物未签名，没有自动更新。Windows 首次运行可能触发 SmartScreen；Linux AppImage 需 <code>chmod +x</code>，deb 可用 <code>sudo apt install ./Gather-0.1.0-linux-amd64.deb</code>。</p>
-
-        <details class="release-checksums">
-          <summary>SHA-256 校验值 <span>4 个产物 · 与 SHA256SUMS.txt 一致</span></summary>
-          <div class="checksum-body">
-            <p>下载后校验，避免传输损坏。Linux 可运行 <code>sha256sum -c SHA256SUMS.txt</code>；Windows 可用 <code>Get-FileHash</code>。</p>
-            <ul class="checksum-list">
-              <li><span>Gather-Setup-0.1.0.exe</span><code>0f1f3f7b6586dfb53137dc53cf87876e959a4235a0ea204f3ca6b7c4e0525ca6</code></li>
-              <li><span>Gather-Portable-0.1.0.exe</span><code>5329527a6c4c1517f03b98839d247505a58620bd6fee965518338fa717e0450c</code></li>
-              <li><span>Gather-0.1.0-linux-x86_64.AppImage</span><code>6b46b26277887afd601e53f3c5640e32f898cada964afa19f60caa0533f4756d</code></li>
-              <li><span>Gather-0.1.0-linux-amd64.deb</span><code>ee5f8881da0c35e3c44c221656de0485cc9ff4488a4e64e9310e658400b7457b</code></li>
-            </ul>
-            <a class="checksum-link" href="https://github.com/hhxpoint/gather/releases/download/v0.1.0/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">下载 SHA256SUMS.txt <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-ne"/></svg></a>
-          </div>
-        </details>
-
-        <div class="release-facts">
-          <div>
-            <p class="micro-label">Desktop shell</p>
-            <p>Electron 38.8.6，精确版本锁定。Tauri 是待验证候选，不会在四项硬门槛通过前替换。</p>
-          </div>
-          <div>
-            <p class="micro-label">Release today</p>
-            <p>4 个未签名产物由 Actions 构建，SHA-256 与 GitHub 资产摘要一致；Windows 安装器在本机构建中实测安装/启动/卸载，Linux 运行时尚未实测。</p>
-          </div>
-          <div>
-            <p class="micro-label">Source today</p>
-            <p>CLI 的 <code>doctor</code>、<code>new</code>、<code>export</code> 可从源码运行；尚无公开二进制或 npm 包。</p>
-          </div>
-        </div>
-
-        <div class="quickstart" aria-labelledby="quickstart-title">
-          <div class="quickstart-intro">
-            <p class="micro-label">After download</p>
-            <h3 id="quickstart-title">下载后怎么用。</h3>
-            <p>不需要账号，文稿只写进你选择的本地文件。第一次启动会看到一篇示例文稿，可以直接开始写。</p>
-          </div>
-          <ol class="quickstart-steps">
-            <li>
-              <span>01</span>
-              <h4>安装或运行</h4>
-              <p>Windows 双击 Setup；便携版直接运行。Linux AppImage 先 <code>chmod +x</code>，deb 用 <code>apt install</code>。</p>
-            </li>
-            <li>
-              <span>02</span>
-              <h4>打开文稿或文件夹</h4>
-              <p><code>Ctrl+O</code> 打开单个 Markdown，<code>Ctrl+Shift+O</code> 打开整个文件夹。示例文稿可直接改写并另存。</p>
-            </li>
-            <li>
-              <span>03</span>
-              <h4>保存、阅读、导出</h4>
-              <p><code>Ctrl+S</code> 才写回原文件；<code>Ctrl+Shift+R</code> 阅读，<code>Ctrl+Shift+E</code> 导出 A4 PDF。</p>
-            </li>
-          </ol>
-          <a class="quickstart-link" href="https://github.com/hhxpoint/gather/blob/main/docs/QUICKSTART.md" target="_blank" rel="noopener noreferrer">阅读完整的下载后上手指南 <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-ne"/></svg></a>
-        </div>
-
-        <div class="evidence-panel" aria-labelledby="evidence-title">
-          <div class="evidence-head">
-            <p class="micro-label">Engineering evidence</p>
-            <h3 id="evidence-title">可复查，<br>而不是口号。</h3>
-            <p>每次修复、失败和平台差异都进入仓库日志；验证结果区分本地、CI、注入测试与真实环境。</p>
-          </div>
-          <div class="evidence-grid">
-            <a href="https://github.com/hhxpoint/gather/actions/workflows/ci.yml" target="_blank" rel="noopener noreferrer">
-              <strong>126</strong>
-              <span>tests · Ubuntu &amp; Windows CI</span>
-            </a>
-            <a href="https://github.com/hhxpoint/gather/blob/main/docs/DEBUG_LOG.md" target="_blank" rel="noopener noreferrer">
-              <strong>Debug log</strong>
-              <span>根因、修复与防回归</span>
-            </a>
-            <a href="https://github.com/hhxpoint/gather/blob/main/docs/VERIFICATION.md" target="_blank" rel="noopener noreferrer">
-              <strong>Verification</strong>
-              <span>真实矩阵与未验证边界</span>
-            </a>
-            <a href="https://github.com/hhxpoint/gather/tree/main/docs/adr" target="_blank" rel="noopener noreferrer">
-              <strong>ADR 0001–0013</strong>
-              <span>桌面壳、文件安全、阅读、分发</span>
-            </a>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section roadmap" id="roadmap" aria-labelledby="roadmap-title">
-      <div class="frame">
-        <header class="section-head">
-          <p class="section-marker"><span>06</span> Roadmap</p>
-          <div class="section-heading">
-            <h2 id="roadmap-title">方向写下来，<br>日期不虚构。</h2>
-            <p>以下顺序是当前意图，不是发布日期承诺。完成状态以代码与发布页为准，而不是这张路线图。</p>
-          </div>
-        </header>
-
-        <ol class="roadmap-track">
-          <li class="roadmap-stage">
-            <div class="stage-top">
-              <span class="stage-node" aria-hidden="true"></span>
-              <span class="stage-time">Done</span>
+              <span class="release-badge release-badge-accent">未发布到 Releases</span>
             </div>
-            <p class="stage-code">0.1 / Foundation</p>
-            <h3>打地基</h3>
-            <p class="stage-copy">窗口、编辑器内核、CLI、共享核心、测试与 CI 已经从干净环境跑通，项目站也已部署。</p>
-            <ul class="stage-list">
-              <li>Electron 桌面壳与 CodeMirror 6</li>
-              <li>CLI：doctor / new / export</li>
-              <li>Windows + Ubuntu CI</li>
-              <li>GitHub Pages 项目站</li>
-            </ul>
-            <span class="stage-state">完成 / Complete</span>
-          </li>
+            <p class="dl-desc">需要 Node.js ≥ 22.13（推荐 24）。分支 <code>main</code> 除 0.3.0 全部功能外，还包含截图验收阶段修复的 16 处问题（记录于 <code>DEBUG_LOG</code> P3-12 起）；tag <code>v0.3.0</code>（<code>39bceab</code>）为初始打标快照。</p>
 
-          <li class="roadmap-stage roadmap-stage--current">
-            <div class="stage-top">
-              <span class="stage-node" aria-hidden="true"></span>
-              <span class="stage-time">Now</span>
+            <div class="code-block">
+              <div class="code-head"><span>1 · 拉取代码并启动桌面端</span><button type="button" class="copy-btn" data-copy-target="#clone-cmd"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>复制</span></button></div>
+              <pre><code id="clone-cmd">git clone https://github.com/hhxpoint/gather.git
+cd gather
+git checkout main
+npm ci
+npm run dev</code></pre>
             </div>
-            <p class="stage-code">0.1.0 / Release</p>
-            <h3>把文件安全做实</h3>
-            <p class="stage-copy">不做“永不丢字”的口号，而是把字节保真、冲突拒绝、恢复快照、查找替换、表格/图片预览、失败注入与可带走的导出逐项做成测试和证据。</p>
-            <ul class="stage-list">
-              <li>CRLF / BOM / 原子写入</li>
-              <li>外部修改拒绝与恢复快照</li>
-              <li>强杀恢复、真实 watcher</li>
-              <li>文件夹工作区 / 侧栏切换</li>
-              <li>单文件查找 / 替换 / 正则</li>
-              <li>跨文稿搜索 / 点击跳转</li>
-              <li>专注模式 / 阅读模式 / 夜读</li>
-              <li>阅读目录 / 查找 / 代码高亮</li>
-              <li>窗口 / 工作区 / 文稿恢复</li>
-              <li>表格 / 本地图片 / 安全外链</li>
-              <li>A4 PDF / 含本地图片的 HTML</li>
-              <li>未签名安装包 / SHA-256</li>
-            </ul>
-            <span class="stage-state">已发布 / Released</span>
-          </li>
 
-          <li class="roadmap-stage">
-            <div class="stage-top">
-              <span class="stage-node" aria-hidden="true"></span>
-              <span class="stage-time">Next</span>
+            <div class="code-block">
+              <div class="code-head"><span>2 · 本地打包 Windows NSIS 安装包（0.3.0）</span><button type="button" class="copy-btn" data-copy-target="#nsis-cmd"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>复制</span></button></div>
+              <pre><code id="nsis-cmd"># electronDist 写你机器上的仓库绝对路径（Electron 已提升到根 node_modules）
+cd apps/desktop
+npx electron-builder --publish never -c.electronDist="C:/path/to/gather/node_modules/electron/dist" --win nsis
+# 产物：apps/desktop/release/Gather-Setup-0.3.0.exe（本地未签名）</code></pre>
             </div>
-            <p class="stage-code">0.2 / AI</p>
-            <h3>让 AI 审阅闭环</h3>
-            <p class="stage-copy">在 0.1.0 的文件安全与发布基础上，接入模型审阅、签名安装器与更广的真实用户验证。Tauri 仍会在真实约束下评估。</p>
-            <ul class="stage-list">
-              <li>Ollama + BYOK</li>
-              <li><code>gather ask</code> 与逐块 diff</li>
-              <li>签名安装包 / 自动更新</li>
-              <li>IME 与 Linux 桌面矩阵</li>
-            </ul>
-            <span class="stage-state">计划中 / Planned</span>
-          </li>
-        </ol>
 
-        <p class="roadmap-note"><span>Note</span> 路线图描述产品意图，不构成日期或功能承诺。当前默认仍是 Electron；Tauri 没有通过四项硬门槛前不会替换。</p>
+            <p class="build-note">升级安装不会清空文献库数据（NSIS 配置 <code>deleteAppDataOnUninstall: false</code>）。开发调试时可用 <code>--gather-user-data=&lt;目录&gt;</code> 隔离用户数据目录，不碰日常使用的库。</p>
+
+            <ul class="link-list">
+              <li><a class="link-row" href="https://github.com/hhxpoint/gather/blob/main/docs/QUICKSTART.md#9-030-%E6%96%87%E7%8C%AE%E5%B7%A5%E4%BD%9C%E5%8F%B0%E6%BA%90%E7%A0%81%E6%9E%84%E5%BB%BA" target="_blank" rel="noopener"><span>QUICKSTART 第 9 节：0.3.0 源码构建详解</span><svg class="icon" aria-hidden="true"><use href="#i-arrow-ne"/></svg></a></li>
+              <li><a class="link-row" href="https://github.com/hhxpoint/gather/tree/v0.3.0" target="_blank" rel="noopener"><span>查看 git tag v0.3.0 源码快照（39bceab）</span><svg class="icon" aria-hidden="true"><use href="#i-arrow-ne"/></svg></a></li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="truth-grid">
+          <div class="truth-col truth-pass">
+            <h3><span class="truth-bar" aria-hidden="true"></span>已在真实环境验证</h3>
+            <ul class="truth-list">
+              <li><code>npm run typecheck</code> 5 个 tsconfig 全部 0 错误通过。</li>
+              <li>单元测试 25 个文件 221 项中 <strong>219 通过、2 跳过</strong>（POSIX-only 在 Windows 跳过）。</li>
+              <li>真实阅读器实拍 12 篇 arXiv 论文：分屏、缩略图、纸张三主题与夜间反相、页内查找 8 处命中。</li>
+              <li>Edge 划词翻译返回中文译文并写入缓存，<code>attention mechanism</code> 命中术语表「注意力机制」。</li>
+              <li>修复 <code>all-fields</code> SQL 参数数量不匹配后，BERT 参考文献查库正确显示「已在库中」。</li>
+              <li>笔记「回跳原文」跨页与页内聚焦均落到对应行矩形，绿框去重为整行不重叠。</li>
+            </ul>
+          </div>
+          <div class="truth-col truth-pending">
+            <h3><span class="truth-bar" aria-hidden="true"></span>尚未完成或尚未长测</h3>
+            <ul class="truth-list">
+              <li>0.3.0 未上架 GitHub Releases，公开安装包仍是 0.1.0；所有构建未做代码签名与自动更新。</li>
+              <li>付费大模型端点真实 Key 长测、多轮对话稳定性未做（图中 AI 页为本地规则速览）。</li>
+              <li>联网元数据批量补全与 OA PDF 自动下载未做长时压测。</li>
+              <li>密码保护 PDF、损坏急救 PDF 的完整 UI 走查与多窗口并发改同一字段冲突 UI 走查未做完。</li>
+              <li>中文 IME 真机长测、Linux 图形会话矩阵、200% 系统缩放与屏幕阅读器适配未系统验证。</li>
+              <li>500 页以上超长 PDF 的长时间内存曲线未测；RAG 知识库问答与逐块 diff 改稿属于 0.4 规划，尚未实现。</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="docs-grid" aria-label="项目工程文档">
+          <a class="doc-card" href="https://github.com/hhxpoint/gather/blob/main/docs/QUICKSTART.md" target="_blank" rel="noopener">
+            <p class="doc-kicker">GUIDE</p>
+            <h3 class="doc-title">上手指南 QUICKSTART</h3>
+            <p class="doc-desc">从环境准备到 0.3.0 源码构建、隔离数据目录与打包的完整步骤。</p>
+            <span class="doc-more">在 GitHub 阅读 <svg class="icon icon-xs" aria-hidden="true"><use href="#i-arrow-ne"/></svg></span>
+          </a>
+          <a class="doc-card" href="https://github.com/hhxpoint/gather/blob/main/docs/DEBUG_LOG.md" target="_blank" rel="noopener">
+            <p class="doc-kicker">DEBUG LOG</p>
+            <h3 class="doc-title">调试记录 P1–P3</h3>
+            <p class="doc-desc">每个真实 Bug 的现象、根因、修复、证据与防回归测试逐项留档。</p>
+            <span class="doc-more">在 GitHub 阅读 <svg class="icon icon-xs" aria-hidden="true"><use href="#i-arrow-ne"/></svg></span>
+          </a>
+          <a class="doc-card" href="https://github.com/hhxpoint/gather/blob/main/docs/ROADMAP.md" target="_blank" rel="noopener">
+            <p class="doc-kicker">ROADMAP</p>
+            <h3 class="doc-title">路线图与质量门槛</h3>
+            <p class="doc-desc">0.1 到 1.0 的阶段划分、当前测试基线与每个版本必须跨过的门槛。</p>
+            <span class="doc-more">在 GitHub 阅读 <svg class="icon icon-xs" aria-hidden="true"><use href="#i-arrow-ne"/></svg></span>
+          </a>
+          <a class="doc-card" href="https://github.com/hhxpoint/gather/tree/main/docs/adr" target="_blank" rel="noopener">
+            <p class="doc-kicker">DECISIONS</p>
+            <h3 class="doc-title">21 篇架构决策 ADR</h3>
+            <p class="doc-desc">为什么选 SQLite WAL、自定义协议流、单后端多窗口与 BYOK 伴读。</p>
+            <span class="doc-more">在 GitHub 浏览 <svg class="icon icon-xs" aria-hidden="true"><use href="#i-arrow-ne"/></svg></span>
+          </a>
+        </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer" id="privacy">
-    <div class="frame">
-      <div class="footer-main">
-        <div class="footer-brand">
-          <a class="brand brand--inverse" href="#top" aria-label="Gather，回到页首">
-            <svg class="brand-mark" viewBox="0 0 42 42" aria-hidden="true" focusable="false">
-              <path d="M6.75 10.4c6.8-.9 11.2 2 14.25 5.05 3.05-3.05 7.45-5.95 14.25-5.05v22.25c-6.8-.9-11.2 2-14.25 5.05-3.05-3.05-7.45-5.95-14.25-5.05V10.4Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
-              <path d="M21 15.45v22.25M11.4 16.6h5.2M11.4 21.1h5.2M25.4 16.6h5.2M25.4 21.1h4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
-            </svg>
-            <span class="brand-lockup">
-              <span class="brand-name">Gather</span>
-              <span class="brand-sub">Local-first writing workspace</span>
-            </span>
-          </a>
-          <p class="footer-tagline">A quieter place to write.</p>
-          <p class="footer-copy">把散落的想法，收拢成一篇。Gather 0.1.0 正在把“不丢稿”做成可复查的工程承诺。</p>
-        </div>
-
-        <div class="footer-links">
-          <section aria-labelledby="footer-project">
-            <h2 id="footer-project">Project</h2>
-            <a href="https://github.com/hhxpoint/gather" target="_blank" rel="noopener noreferrer">GitHub <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-ne"/></svg></a>
-            <a href="https://github.com/hhxpoint/gather/releases" target="_blank" rel="noopener noreferrer">GitHub Releases <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-ne"/></svg></a>
-            <a href="https://github.com/hhxpoint/gather/tree/main/packages/cli" target="_blank" rel="noopener noreferrer">CLI source <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-ne"/></svg></a>
-            <a href="https://github.com/hhxpoint/gather/blob/main/docs/DEBUG_LOG.md" target="_blank" rel="noopener noreferrer">Debug log <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-ne"/></svg></a>
-            <a href="https://github.com/hhxpoint/gather/blob/main/docs/VERIFICATION.md" target="_blank" rel="noopener noreferrer">Verification <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-ne"/></svg></a>
-          </section>
-
-          <section aria-labelledby="footer-license">
-            <h2 id="footer-license">License</h2>
-            <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">AGPL-3.0-only <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-ne"/></svg></a>
-            <p>Gather 的代码以 AGPL-3.0 开放。修改与分发请遵循许可证条款。</p>
-          </section>
-
-          <section class="footer-privacy" aria-labelledby="footer-privacy-title">
-            <h2 id="footer-privacy-title">Privacy <span>当前构建</span></h2>
-            <p>当前页面不使用 Cookie、外部字体、外部脚本或追踪器。展示截图是仓库内静态资源；正式产品发布前会补齐完整隐私说明。</p>
-            <p class="privacy-mark">No trackers / Local screenshots</p>
-          </section>
-        </div>
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <span class="brand-name">Gather</span>
+        <p class="footer-tagline">把文献留在本地，把出处带回笔下。</p>
+        <p class="footer-note">本页所有应用界面均为真实运行截图，不使用 AI 生成界面图；架构示意图为纯代码 SVG。</p>
       </div>
-
-      <div class="footer-base">
-        <span>© 2026 Gather contributors</span>
-        <span class="footer-phase"><i class="status-dot" aria-hidden="true"></i>0.1.0 · 本地优先</span>
-        <a class="footer-top-link" href="#top">回到顶部 <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-arrow-up"/></svg></a>
+      <div class="footer-col">
+        <p class="footer-head">资源</p>
+        <a href="https://github.com/hhxpoint/gather" target="_blank" rel="noopener">GitHub 仓库</a>
+        <a href="https://github.com/hhxpoint/gather/releases/tag/v0.1.0" target="_blank" rel="noopener">Releases（v0.1.0）</a>
+        <a href="https://github.com/hhxpoint/gather/blob/main/README.md" target="_blank" rel="noopener">仓库 README</a>
       </div>
+      <div class="footer-col">
+        <p class="footer-head">协议与许可</p>
+        <a href="https://github.com/hhxpoint/gather/blob/main/LICENSE" target="_blank" rel="noopener">AGPL-3.0-only</a>
+        <a href="https://github.com/hhxpoint/gather/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">贡献指南</a>
+        <p class="footer-small">Gather 与第三方论文版权归原作者或权利人所有。</p>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>Gather contributors · Copyright © 2026</span>
+      <a href="#top">回到顶部 ↑</a>
     </div>
   </footer>
 
-  <p class="sr-only" id="copy-status" role="status" aria-live="polite"></p>
-
-  <script>
-    (() => {
-      const copyStatus = document.querySelector('#copy-status');
-
-      async function copyText(text) {
-        if (navigator.clipboard && window.isSecureContext) {
-          await navigator.clipboard.writeText(text);
-          return;
-        }
-
-        const field = document.createElement('textarea');
-        field.value = text;
-        field.setAttribute('readonly', '');
-        field.style.position = 'fixed';
-        field.style.opacity = '0';
-        document.body.appendChild(field);
-        field.select();
-        const copied = document.execCommand('copy');
-        field.remove();
-        if (!copied) throw new Error('Copy failed');
-      }
-
-      document.querySelectorAll('.copy-button[data-copy]').forEach((button) => {
-        button.addEventListener('click', async () => {
-          const command = button.dataset.copy;
-          const label = button.querySelector('.copy-label');
-          if (!command || !label) return;
-
-          try {
-            await copyText(command);
-            const previous = label.textContent;
-            label.textContent = '已复制';
-            button.dataset.copied = 'true';
-            if (copyStatus) copyStatus.textContent = `已复制命令：${command}`;
-            window.setTimeout(() => {
-              label.textContent = previous;
-              delete button.dataset.copied;
-            }, 1800);
-          } catch {
-            if (copyStatus) copyStatus.textContent = '复制失败，请手动选择命令文本。';
-          }
-        });
-      });
-
-      const drawer = document.querySelector('.nav-drawer');
-      if (drawer) {
-        drawer.querySelectorAll('a').forEach((link) => {
-          link.addEventListener('click', () => { drawer.open = false; });
-        });
-
-        document.addEventListener('click', (event) => {
-          if (drawer.open && !drawer.contains(event.target)) drawer.open = false;
-        });
-
-        document.addEventListener('keydown', (event) => {
-          if (event.key === 'Escape' && drawer.open) {
-            drawer.open = false;
-            drawer.querySelector('summary')?.focus();
-          }
-        });
-      }
-    })();
-  </script>
+  <dialog class="lightbox" id="lightbox" aria-labelledby="lb-title" aria-describedby="lb-desc">
+    <div class="lb-shell">
+      <div class="lb-top">
+        <div class="lb-heading">
+          <p class="lb-kicker" id="lb-kicker">0.3.0 实拍</p>
+          <h2 class="lb-title" id="lb-title">截图预览</h2>
+        </div>
+        <div class="lb-top-side">
+          <span class="lb-count" id="lb-count" aria-live="polite">1 / 22</span>
+          <a class="lb-raw" id="lb-raw" href="images/showcase/reader-hero.png" target="_blank" rel="noopener">原图 PNG <svg class="icon icon-xs" aria-hidden="true"><use href="#i-arrow-ne"/></svg></a>
+          <button type="button" class="icon-btn lb-close" data-lb-close aria-label="关闭预览">
+            <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="lb-stage">
+        <button type="button" class="lb-nav lb-prev" data-lb-prev aria-label="上一张">
+          <svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg>
+        </button>
+        <div class="lb-img-wrap">
+          <img class="lb-img" id="lb-img" alt="" width="2400" height="1500">
+        </div>
+        <button type="button" class="lb-nav lb-next" data-lb-next aria-label="下一张">
+          <svg class="icon" aria-hidden="true"><use href="#i-next"/></svg>
+        </button>
+      </div>
+      <div class="lb-bottom">
+        <p class="lb-desc" id="lb-desc"></p>
+        <p class="lb-hint">← → 切换 · Esc 关闭</p>
+      </div>
+    </div>
+  </dialog>
 </body>
 </html>

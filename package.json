@@ -3,7 +3,7 @@
   "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Gather, a local-first Markdown writing workspace with reviewable AI and a first-class CLI.",
+  "description": "Gather, a local-first literature reading and reference workspace with a streaming PDF reader, annotations, linked notes, translation, AI companion and safe Markdown writing.",
   "license": "AGPL-3.0-only",
   "engines": {
     "node": ">=22.13.0"

@@ -133,11 +133,13 @@ sudo apt install ./Gather-0.1.0-linux-amd64.deb
 
 ```bash
 git clone https://github.com/hhxpoint/gather.git && cd gather
-git checkout v0.3.0
+git checkout main          # 含 0.3.0 全部已验证修复；若只想要原始打标快照用 git checkout v0.3.0
 npm ci
 npm run build -w @gather/desktop        # electron-vite build
 npx electron apps/desktop                # 开发运行，数据在 %APPDATA%\Gather
 ```
+
+> `v0.3.0` tag（`39bceab`）是 0.3.0 文献工作台的初始打标快照；此后在真实阅读与截图验收中修掉的十余处细节问题（`all-fields` 检索参数计数、高 DPI 双重缩放、纸张滤镜、批注气泡焦点、回跳描框等，见 [DEBUG_LOG](DEBUG_LOG.md) P3-12 起）合并在 `main` 分支，日常构建建议直接用 `main`。
 
 打包 Windows 安装版：`cd apps/desktop && npx electron-builder --publish never -c.electronDist="<仓库绝对路径>/node_modules/electron/dist"`（本机避免重新下载 Electron；产物在 `apps/desktop/release/`，见 DEBUG_LOG P2-7/P3-8）。
 

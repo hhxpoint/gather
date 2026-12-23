@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="Gather — 本地优先的文献阅读与研究工作台">
+  <rect width="1200" height="360" fill="#FAF8F4"/>
+  <rect x="16.5" y="16.5" width="1167" height="327" fill="none" stroke="#DED8CC" stroke-width="1"/>
+  <g stroke="#2B5C4F" stroke-width="1.2">
+    <path d="M 16 28 L 16 16 L 28 16" fill="none"/>
+    <path d="M 1172 16 L 1184 16 L 1184 28" fill="none"/>
+    <path d="M 1184 332 L 1184 344 L 1172 344" fill="none"/>
+    <path d="M 28 344 L 16 344 L 16 332" fill="none"/>
+  </g>
+
+  <g font-family="'SFMono-Regular', Consolas, 'Liberation Mono', monospace">
+    <rect x="64" y="56" width="8" height="8" fill="#2B5C4F"/>
+    <text x="82" y="64" font-size="12" font-weight="500" letter-spacing="2.4" fill="#2B5C4F">LOCAL-FIRST RESEARCH WORKSPACE · 0.3</text>
+  </g>
+
+  <text x="62" y="142" font-family="Georgia, 'Times New Roman', serif" font-size="80" font-weight="400" letter-spacing="-1.2" fill="#1E1D1A">Gather</text>
+  <text x="64" y="190" font-family="'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="23" font-weight="400" letter-spacing="2" fill="#2E2C28">本地优先的文献阅读与研究工作台</text>
+
+  <line x1="64" y1="222" x2="664" y2="222" stroke="#DED8CC" stroke-width="1"/>
+
+  <g font-family="'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="13.5" font-weight="400" fill="#5F5B53">
+    <text x="64" y="254">文献库与全文检索   ·   PDF 批注与分屏   ·   笔记回跳   ·   翻译与 AI 伴读</text>
+    <text x="64" y="282">GB/T 7714 引用   ·   BYOK 与 Ollama   ·   安全可恢复的 Markdown 写作</text>
+  </g>
+
+  <g font-family="'SFMono-Regular', Consolas, monospace" font-size="11" letter-spacing="1.6" fill="#8A857C">
+    <text x="64" y="316">SQLITE WAL  /  PDF.JS 5  /  FTS5  /  AGPL-3.0</text>
+  </g>
+
+  <g>
+    <path d="M 944 122 C 902 106, 844 106, 802 120 L 802 278 C 844 264, 902 264, 944 282 Z" transform="translate(0 10)" fill="#FAF8F4" stroke="#CFC8B8" stroke-width="1"/>
+    <path d="M 944 122 C 986 106, 1044 106, 1086 120 L 1086 278 C 1044 264, 986 264, 944 282 Z" transform="translate(0 10)" fill="#FAF8F4" stroke="#CFC8B8" stroke-width="1"/>
+    <path d="M 944 122 C 902 106, 844 106, 802 120 L 802 278 C 844 264, 902 264, 944 282 Z" transform="translate(0 5)" fill="#FAF8F4" stroke="#CFC8B8" stroke-width="1"/>
+    <path d="M 944 122 C 986 106, 1044 106, 1086 120 L 1086 278 C 1044 264, 986 264, 944 282 Z" transform="translate(0 5)" fill="#FAF8F4" stroke="#CFC8B8" stroke-width="1"/>
+
+    <path d="M 944 122 C 902 106, 844 106, 802 120 L 802 278 C 844 264, 902 264, 944 282 Z" fill="#FFFFFF" stroke="#2B5C4F" stroke-width="1.4"/>
+    <path d="M 944 122 C 986 106, 1044 106, 1086 120 L 1086 278 C 1044 264, 986 264, 944 282 Z" fill="#FFFFFF" stroke="#2B5C4F" stroke-width="1.4"/>
+
+    <path d="M 824 140 C 856 135, 892 135, 922 141" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M 824 153 C 856 148, 892 148, 922 154" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M 824 166 C 856 161, 892 161, 922 167" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M 824 179 C 856 174, 892 174, 922 180" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M 824 192 C 856 187, 892 187, 922 193" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M 824 205 C 856 200, 892 200, 922 206" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M 824 218 C 856 213, 892 213, 922 219" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M 824 231 C 856 226, 892 226, 922 232" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M 824 244 C 856 239, 892 239, 922 245" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M 824 257 C 856 252, 892 252, 922 258" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+    <path d="M 822 160 C 854 154, 892 154, 924 161 L 924 184 C 892 177, 854 177, 822 183 Z" fill="#E0B44C" fill-opacity="0.34"/>
+    <path d="M 822 160 C 854 154, 892 154, 924 161" stroke="#C9A45C" stroke-width="0.8" fill="none" opacity="0.6"/>
+
+    <path d="M 966 138 C 996 134, 1030 134, 1062 139" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M 966 151 C 996 147, 1030 147, 1062 152" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M 966 164 C 996 160, 1030 160, 1048 165" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M 966 177 C 996 173, 1030 173, 1062 178" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M 966 190 C 996 186, 1030 186, 1062 191" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M 966 203 C 996 199, 1030 199, 1042 204" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M 966 216 C 996 212, 1030 212, 1062 217" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M 966 229 C 996 225, 1030 225, 1062 230" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+    <path d="M 966 164 C 996 160, 1012 160, 1034 163" stroke="#2B5C4F" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+    <line x1="944" y1="122" x2="944" y2="282" stroke="#2B5C4F" stroke-width="1.4"/>
+
+    <path d="M 1030 98 L 1026 162" stroke="#2B5C4F" stroke-width="1.1" fill="none"/>
+    <circle cx="1026" cy="164" r="3" fill="#2B5C4F"/>
+
+    <rect x="996" y="40" width="152" height="58" rx="4" fill="#FAF8F4" stroke="#2B5C4F" stroke-width="1.2"/>
+    <rect x="1009" y="53" width="7" height="7" fill="#E0B44C"/>
+    <path d="M 1022 57 L 1132 57" stroke="#2B5C4F" stroke-width="2" stroke-linecap="round" opacity="0.85"/>
+    <path d="M 1009 70 L 1126 70" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M 1009 83 L 1094 83" stroke="#D8D2C4" stroke-width="2.4" stroke-linecap="round"/>
+
+    <path d="M 818 114 C 800 90, 780 66, 754 44" stroke="#B08D33" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+    <path d="M 754 44 C 738 42, 725 33, 721 21 C 737 23, 749 31, 754 44 Z" fill="#E0B44C"/>
+    <path d="M 750 40 L 728 26" stroke="#8C6D2F" stroke-width="0.8" opacity="0.75"/>
+    <path d="M 786 80 C 792 61, 806 50, 822 50 C 816 67, 802 78, 786 80 Z" fill="#C9A45C"/>
+    <path d="M 790 77 L 815 55" stroke="#8C6D2F" stroke-width="0.8" opacity="0.7"/>
+    <path d="M 770 62 C 754 65, 740 58, 733 48 C 749 45, 763 52, 770 62 Z" fill="#E0B44C"/>
+    <path d="M 766 60 L 740 51" stroke="#8C6D2F" stroke-width="0.8" opacity="0.75"/>
+
+    <text x="944" y="322" text-anchor="middle" font-family="'SFMono-Regular', Consolas, monospace" font-size="10.5" letter-spacing="3" fill="#8A857C">READ · ANNOTATE · CONNECT</text>
+  </g>
+</svg>
