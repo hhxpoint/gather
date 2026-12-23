@@ -56,11 +56,7 @@ export function ReaderRightPanel(props: ReaderRightPanelProps): ReactNode {
         <NotePanel
           paperId={props.paperId}
           onJumpPaper={(targetPaperId, pageIndex, annotationId) => {
-            if (targetPaperId === props.paperId) {
-              props.onJumpPage(pageIndex ?? 0);
-            } else {
-              ws.openPaper(targetPaperId, { focus: { pageIndex, annotationId } });
-            }
+            ws.openPaper(targetPaperId, { focus: { pageIndex, annotationId } });
           }}
         />
       ) : null}
@@ -153,7 +149,7 @@ function AnnotationList(props: ReaderRightPanelProps): ReactNode {
               </div>
               {a.text ? (
                 <div className="reading-prose" style={{ fontSize: 12.5, lineHeight: 1.7, marginTop: 2 }}>
-                  {a.text.length > 220 ? `${a.text.slice(0, 220)}…` : a.text}
+                  {a.text.length > 220 ? `${a.text.slice(0, 220).replace(/\s+\S*$/, '')}…` : a.text}
                 </div>
               ) : null}
               {a.note ? <div style={{ fontSize: 12.5, color: 'var(--text-1)', marginTop: 2 }}>{a.note}</div> : null}

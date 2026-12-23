@@ -123,15 +123,16 @@ export function buildQueryWhere(terms: string[], scope: SearchPapersOptions['sco
       clauses.push("(p.title LIKE ? ESCAPE '\\' OR p.authors_json LIKE ? ESCAPE '\\' OR CAST(p.year AS TEXT) LIKE ? ESCAPE '\\' OR COALESCE(p.citekey, '') LIKE ? ESCAPE '\\')");
       params.push(pat, pat, pat, pat);
     } else if (effectiveScope === 'all-fields') {
-      clauses.push(`(
+      const allFieldsSql = `(
         p.title LIKE ? ESCAPE '\\' OR p.authors_json LIKE ? ESCAPE '\\' OR CAST(p.year AS TEXT) LIKE ? ESCAPE '\\'
         OR COALESCE(p.venue, '') LIKE ? ESCAPE '\\' OR COALESCE(p.abstract, '') LIKE ? ESCAPE '\\'
         OR COALESCE(p.doi, '') LIKE ? ESCAPE '\\' OR COALESCE(p.arxiv_id, '') LIKE ? ESCAPE '\\'
         OR p.keywords_text LIKE ? ESCAPE '\\' OR COALESCE(p.publisher, '') LIKE ? ESCAPE '\\'
         OR COALESCE(p.citekey, '') LIKE ? ESCAPE '\\'
         OR EXISTS (SELECT 1 FROM paper_tags pt JOIN tags t ON t.id = pt.tag_id WHERE pt.paper_id = p.id AND t.name LIKE ? ESCAPE '\\')
-      )`);
-      for (let i = 0; i < 12; i += 1) params.push(pat);
+      )`;
+      clauses.push(allFieldsSql);
+      for (let i = 0, n = (allFieldsSql.match(/\?/g) ?? []).length; i < n; i += 1) params.push(pat);
     } else if (effectiveScope === 'tags') {
       clauses.push(`EXISTS (SELECT 1 FROM paper_tags pt JOIN tags t ON t.id = pt.tag_id WHERE pt.paper_id = p.id AND t.name LIKE ? ESCAPE '\\')`);
       params.push(pat);

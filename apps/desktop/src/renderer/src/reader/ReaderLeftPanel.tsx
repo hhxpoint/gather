@@ -72,7 +72,7 @@ function OutlineView({ doc, structure, onJumpPage }: {
         if (cancelled) return;
         if (!raw || raw.length === 0) {
           if (structure?.outline?.length) {
-            setEntries(structure.outline.map(o => ({ title: `${o.label ? `${o.label} ` : ''}${o.title}`, pageIndex: o.page, level: o.level })));
+            setEntries(structure.outline.map(o => ({ title: o.label || o.title, pageIndex: o.page, level: o.level })));
             setOrigin('smart');
           } else {
             setEntries([]);
@@ -101,7 +101,7 @@ function OutlineView({ doc, structure, onJumpPage }: {
         setOrigin('native');
       } catch {
         if (!cancelled && structure?.outline?.length) {
-          setEntries(structure.outline.map(o => ({ title: `${o.label ? `${o.label} ` : ''}${o.title}`, pageIndex: o.page, level: o.level })));
+          setEntries(structure.outline.map(o => ({ title: o.label || o.title, pageIndex: o.page, level: o.level })));
           setOrigin('smart');
         }
       }
@@ -116,7 +116,7 @@ function OutlineView({ doc, structure, onJumpPage }: {
 
   const showToggle = origin === 'native' && (structure?.outline?.length ?? 0) > 0;
   const list = origin === 'smart'
-    ? (structure?.outline ?? []).map(o => ({ title: `${o.label ? `${o.label} ` : ''}${o.title}`, pageIndex: o.page as number | null, level: o.level }))
+    ? (structure?.outline ?? []).map(o => ({ title: o.label || o.title, pageIndex: o.page as number | null, level: o.level }))
     : entries;
 
   return (
@@ -254,21 +254,25 @@ function FiguresView({ structure, onJumpPage }: {
 }): ReactNode {
   const captions = structure?.captions ?? [];
   if (captions.length === 0) return <div className="hint-text" style={{ padding: 8 }}>还没解析出图表标题。首次解析完成后这里会列出全部 Figure / Table。</div>;
-  const kindLabel: Record<string, string> = { figure: '图', table: '表', algorithm: '算法' };
   return (
     <div>
-      {captions.map((c, i) => (
-        <button
-          key={i}
-          className="outline-item"
-          style={{ whiteSpace: 'normal', lineHeight: 1.5 }}
-          onClick={() => onJumpPage(c.page)}
-          title={c.text}
-        >
-          <span style={{ color: 'var(--accent)' }}>{kindLabel[c.kind] ?? c.kind} {c.label}</span> · {c.text.slice(0, 90)}
-          <span style={{ color: 'var(--text-3)', fontSize: 11 }}>（P.{c.page + 1}）</span>
-        </button>
-      ))}
+      {captions.map((c, i) => {
+        const esc = c.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const body = (c.text.replace(new RegExp(`^${esc}\\s*[:.]?\\s*`, 'i'), '').trim() || c.text).replace(/\s+/g, ' ');
+        const short = body.length > 135 ? `${body.slice(0, 135).replace(/\s+\S*$/, '')}…` : body;
+        return (
+          <button
+            key={i}
+            className="outline-item"
+            style={{ whiteSpace: 'normal', lineHeight: 1.5 }}
+            onClick={() => onJumpPage(c.page)}
+            title={c.text}
+          >
+            <span style={{ color: 'var(--accent)' }}>{c.label}</span> · {short}
+            <span style={{ color: 'var(--text-3)', fontSize: 11 }}>（P.{c.page + 1}）</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -327,7 +331,7 @@ function RefsView({ structure, paperId }: {
       {refs.map((r, i) => (
         <div key={i} className="ref-item">
           <div className="ref-title">
-            [{r.index + 1}] {r.title ?? r.raw.slice(0, 110)}
+            [{r.index}] {r.title ?? r.raw.slice(0, 110)}
           </div>
           <div>
             {r.year ? `${r.year} · ` : ''}

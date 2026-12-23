@@ -253,7 +253,7 @@ export async function safeFetchBytes(rawUrl: string, opts: SafeFetchOptions = {}
       res = await fetchImpl(url.toString(), {
         method,
         headers: opts.headers,
-        body: opts.body as BodyInit | undefined,
+        body: opts.body as RequestInit['body'],
         redirect: 'manual',
         signal,
       });

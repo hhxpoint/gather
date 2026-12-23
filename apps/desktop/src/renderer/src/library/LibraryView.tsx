@@ -241,11 +241,7 @@ export function LibraryView({ tabId, active }: { tabId: string; active: boolean 
       : [
           { label: '在当前标签打开', onSelect: () => openPaperInTab(item.id) },
           { label: '在新窗口打开', shortcut: 'Shift+Enter', onSelect: () => void window.gather.app.newWindow({ paperId: item.id }) },
-          { label: '向右分屏对照阅读', onSelect: () => {
-              const activeTab = ws.activeTab;
-              if (activeTab.kind === 'paper' && activeTab.paperId !== item.id) ws.setSplit(activeTab.id, item.id);
-              else openPaperInTab(item.id);
-            } },
+          { label: '向右分屏对照阅读', onSelect: () => ws.openSplitWithPaper(item.id) },
           { sep: true },
           { label: '复制书目引用', shortcut: 'Ctrl+Shift+C', onSelect: () => ws.runCommand('cite.copyBib') },
           { label: '复制文内引用', shortcut: 'Ctrl+Shift+A', onSelect: () => ws.runCommand('cite.copyInText') },
@@ -286,10 +282,7 @@ export function LibraryView({ tabId, active }: { tabId: string; active: boolean 
         }
         case 'library.openSplit': {
           const target = focusedId ?? ids[0];
-          if (target && !inTrash) {
-            if (ws.activeTab.kind === 'paper' && ws.activeTab.paperId !== target) ws.setSplit(ws.activeTab.id, target);
-            else openPaperInTab(target);
-          }
+          if (target && !inTrash) ws.openSplitWithPaper(target);
           return true;
         }
         case 'library.delete':
@@ -325,10 +318,8 @@ export function LibraryView({ tabId, active }: { tabId: string; active: boolean 
       e.preventDefault();
       if (inTrash) void restoreSelected([target]);
       else if (e.shiftKey) void window.gather.app.newWindow({ paperId: target });
-      else if (e.ctrlKey || e.metaKey) {
-        if (ws.activeTab.kind === 'paper') ws.setSplit(ws.activeTab.id, target);
-        else openPaperInTab(target);
-      } else openPaperInTab(target);
+      else if (e.ctrlKey || e.metaKey) ws.openSplitWithPaper(target);
+      else openPaperInTab(target);
     }
   }, [focusedId, inTrash, items, openPaperInTab, restoreSelected, selectedList, selectOnly, ws]);
 
@@ -465,7 +456,7 @@ export function LibraryView({ tabId, active }: { tabId: string; active: boolean 
             >
               年份
             </button>
-            <span style={{ width: 96, flex: 'none' }}>状态</span>
+            <span style={{ width: 96, flex: 'none', boxSizing: 'border-box', paddingLeft: 12 }}>状态</span>
             <span style={{ width: 88, flex: 'none' }}>标签</span>
           </div>
           {loading && items.length === 0 ? (
@@ -492,7 +483,7 @@ export function LibraryView({ tabId, active }: { tabId: string; active: boolean 
               return (
                 <div
                   key={item.id}
-                  className={`row${isSel ? ' selected' : ''}${item.deletedAt ? ' trashed' : ''}`}
+                  className={`row${isSel ? ' selected' : ''}${item.deletedAt ? ' trashed' : ''}${hasFulltextMatches && item.matchedPages?.length ? ' has-snippet' : ''}`}
                   onClick={e => clickRow(item.id, index, e)}
                   onDoubleClick={() => { if (!inTrash) openPaperInTab(item.id); }}
                   onContextMenu={e => rowMenu(item, e)}
@@ -520,10 +511,10 @@ export function LibraryView({ tabId, active }: { tabId: string; active: boolean 
                   <span className="c-meta" style={{ width: 150 }}>
                     <span className="meta-author">{paperSubtitle(item)}</span>
                   </span>
-                  <span className="meta-year" style={{ width: 52, flex: 'none', textAlign: 'right', fontSize: 12 }}>
+                  <span className="meta-year" style={{ width: 52, flex: 'none', boxSizing: 'border-box', paddingRight: 8, textAlign: 'right', fontSize: 12 }}>
                     {item.year ?? '—'}
                   </span>
-                  <span style={{ width: 96, flex: 'none', fontSize: 12, color: 'var(--text-3)' }}>
+                  <span style={{ width: 96, flex: 'none', boxSizing: 'border-box', paddingLeft: 12, fontSize: 12, color: 'var(--text-3)' }}>
                     {item.readState === 'read' ? '已读' : item.readState === 'reading' ? '在读' : ''}
                   </span>
                   <span className="c-tags" style={{ width: 88, flex: 'none' }}>

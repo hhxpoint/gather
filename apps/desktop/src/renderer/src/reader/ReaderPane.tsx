@@ -255,6 +255,23 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
     void refreshAnnotations();
   }, [refreshAnnotations]);
 
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const off = window.gather.library.onLibraryChanged(ev => {
+      if (!ev || typeof ev.reason !== 'string') return;
+      if (!ev.reason.startsWith('annotation.') && ev.reason !== 'paper.merge') return;
+      if (Array.isArray(ev.paperIds) && ev.paperIds.length > 0 && !ev.paperIds.includes(paperId)) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        void refreshAnnotations();
+      }, 100);
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      off();
+    };
+  }, [paperId, refreshAnnotations]);
+
   /* hidden-tab release after 60s */
   useEffect(() => {
     if (active) {
@@ -1009,44 +1026,46 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
             ) : null}
           </>
         ) : null}
-        <div className="pdf-scroll" ref={scrollRef} tabIndex={0} onScroll={onScroll}>
-          {pageSizes === null ? (
-            <div className="empty-state"><Spinner /> 正在准备页面…</div>
-          ) : (
-            <div className="pdf-pages" style={{ position: 'relative', height: totalHeight, width: contentWidth + PAD * 2 }}>
-              {layoutBoxes.map(box => (
-                <div key={box.pageIndex} style={{ position: 'absolute', left: box.left, top: box.top }}>
-                  <PdfPageView
-                    doc={docRef.current!}
-                    pageNumber={box.pageIndex + 1}
-                    cssWidth={box.width}
-                    cssHeight={box.height}
-                    zoom={zoom}
-                    active={docRef.current !== null && activePages.has(box.pageIndex)}
-                    releaseBitmap={!activePages.has(box.pageIndex) && (box.pageIndex < activeMin - 6 || box.pageIndex > activeMax + 8)}
-                    paperTheme={paperTheme}
-                    annotations={annotations.filter(a => a.pageIndex === box.pageIndex)}
-                    searchHits={findQuery.trim() ? findMatches.filter(m => m.pageIndex === box.pageIndex).map(m => m.rect) : []}
-                    currentSearchHitIndex={(() => {
-                      const cursor = findMatches[findCurrent];
-                      if (!cursor || cursor.pageIndex !== box.pageIndex) return -1;
-                      return findMatches.findIndex(m => m.pageIndex === box.pageIndex) >= 0
-                        ? findMatches.filter(m => m.pageIndex === box.pageIndex).indexOf(cursor)
-                        : -1;
-                    })()}
-                    pulseRects={pulse?.pageIndex === box.pageIndex ? pulse.rects : []}
-                    schedulerKey={`${paperId}:${box.pageIndex}:${zoom}`}
-                    priority={currentBox ? Math.abs(box.top - currentBox.top) : 0}
-                    scheduler={schedulerRef.current}
-                    onAnnotationClick={onAnnotationClick}
-                    onLinkClick={target => void onLinkClick(target)}
-                    areaMode={areaMode}
-                    onAreaRect={(n, r) => void onAreaRect(n, r)}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
+        <div className="pdf-stage">
+          <div className="pdf-scroll" ref={scrollRef} tabIndex={0} onScroll={onScroll}>
+            {pageSizes === null ? (
+              <div className="empty-state"><Spinner /> 正在准备页面…</div>
+            ) : (
+              <div className="pdf-pages" style={{ position: 'relative', height: totalHeight, width: contentWidth + PAD * 2 }}>
+                {layoutBoxes.map(box => (
+                  <div key={box.pageIndex} style={{ position: 'absolute', left: box.left, top: box.top }}>
+                    <PdfPageView
+                      doc={docRef.current!}
+                      pageNumber={box.pageIndex + 1}
+                      cssWidth={box.width}
+                      cssHeight={box.height}
+                      zoom={zoom}
+                      active={docRef.current !== null && activePages.has(box.pageIndex)}
+                      releaseBitmap={!activePages.has(box.pageIndex) && (box.pageIndex < activeMin - 6 || box.pageIndex > activeMax + 8)}
+                      paperTheme={paperTheme}
+                      annotations={annotations.filter(a => a.pageIndex === box.pageIndex)}
+                      searchHits={findQuery.trim() ? findMatches.filter(m => m.pageIndex === box.pageIndex).map(m => m.rect) : []}
+                      currentSearchHitIndex={(() => {
+                        const cursor = findMatches[findCurrent];
+                        if (!cursor || cursor.pageIndex !== box.pageIndex) return -1;
+                        return findMatches.findIndex(m => m.pageIndex === box.pageIndex) >= 0
+                          ? findMatches.filter(m => m.pageIndex === box.pageIndex).indexOf(cursor)
+                          : -1;
+                      })()}
+                      pulseRects={pulse?.pageIndex === box.pageIndex ? pulse.rects : []}
+                      schedulerKey={`${paperId}:${box.pageIndex}:${zoom}`}
+                      priority={currentBox ? Math.abs(box.top - currentBox.top) : 0}
+                      scheduler={schedulerRef.current}
+                      onAnnotationClick={onAnnotationClick}
+                      onLinkClick={target => void onLinkClick(target)}
+                      areaMode={areaMode}
+                      onAreaRect={(n, r) => void onAreaRect(n, r)}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
           {findOpen ? (
             <div className="findbar">
               <Search size={14} strokeWidth={1.5} style={{ color: 'var(--text-3)' }} />

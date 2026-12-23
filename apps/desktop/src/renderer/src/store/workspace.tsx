@@ -98,6 +98,7 @@ export interface WorkspaceApi {
   setActiveTab(id: string): void;
   openPaper(paperId: string, opts?: { focus?: PaperFocusRequest }): void;
   setSplit(tabId: string, splitPaperId: string | null): void;
+  openSplitWithPaper(paperId: string): void;
   closeTab(tabId: string): void;
   reopenTab(): void;
   cycleTab(dir: 1 | -1): void;
@@ -176,8 +177,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): ReactN
   const closedStackRef = useRef<SavedTabDescriptor[]>([]);
   const tabsRef = useRef<Tab[]>([]);
   const activeTabIdRef = useRef<string>('');
+  const recentPaperTabIdRef = useRef<string | null>(null);
   tabsRef.current = tabs;
   activeTabIdRef.current = activeTabId;
+  const activeTabNow = tabs.find(t => t.id === activeTabId);
+  if (activeTabNow?.kind === 'paper') recentPaperTabIdRef.current = activeTabNow.id;
   const bootstrapRef = useRef<BootstrapInfo | null>(null);
   bootstrapRef.current = bootstrap;
   const overlayDepthRef = useRef(0);
@@ -489,6 +493,24 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): ReactN
     setTabs(prev => prev.map(t => (t.id === tabId ? { ...t, splitPaperId } : t)));
   }, []);
 
+  const openSplitWithPaper = useCallback((targetPaperId: string) => {
+    const cur = tabsRef.current.find(t => t.id === activeTabIdRef.current);
+    if (cur?.kind === 'paper' && cur.paperId && cur.paperId !== targetPaperId) {
+      setSplit(cur.id, targetPaperId);
+      return;
+    }
+    const recent = tabsRef.current.find(t => t.id === recentPaperTabIdRef.current && t.kind === 'paper' && t.paperId && t.paperId !== targetPaperId)
+      ?? [...tabsRef.current].reverse().find(t => t.kind === 'paper' && t.paperId && t.paperId !== targetPaperId);
+    if (recent) {
+      setActiveTabId(recent.id);
+      setSplit(recent.id, targetPaperId);
+      return;
+    }
+    openPaperRef.current(targetPaperId);
+  }, [setSplit]);
+  const openSplitWithPaperRef = useRef(openSplitWithPaper);
+  openSplitWithPaperRef.current = openSplitWithPaper;
+
   const closeTab = useCallback((tabId: string) => {
     const t = tabsRef.current.find(x => x.id === tabId);
     if (!t || t.pinned) return;
@@ -693,11 +715,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): ReactN
       }
       if (id === 'library.openSplit') {
         const ids = selectedIdsRef.current();
-        if (ids.length === 1) {
-          const active = tabsRef.current.find(t => t.id === activeTabIdRef.current);
-          if (active?.kind === 'paper' && active.paperId !== ids[0]) setSplit(active.id, ids[0]);
-          else openPaperRef.current(ids[0]);
-        }
+        if (ids.length === 1) openSplitWithPaperRef.current(ids[0]);
         return;
       }
       return;
@@ -876,6 +894,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): ReactN
     setActiveTab,
     openPaper,
     setSplit,
+    openSplitWithPaper,
     closeTab,
     reopenTab,
     cycleTab,
@@ -904,7 +923,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): ReactN
   }), [
     activeTabId, bootstrap, cancelIndexer, closeImport, confirm, cycleTab, detailsCollapsed, dismissToast,
     duplicatesOpen, getSelectedIds, helpOpen, importKind, indexStatus, libraryTick, leftCollapsed, markReaderParsed,
-    menuApi, openLibraryTab, openPaper, openSettingsTab, setActiveTab, overlayDepth, popOverlay, pushEscape, pushOverlay,
+    menuApi, openLibraryTab, openPaper, openSettingsTab, openSplitWithPaper, setActiveTab, overlayDepth, popOverlay, pushEscape, pushOverlay,
     quickOpen, registerCommandScope, registerPaperFocus, reopenTab, runCommand, runUndo, searchFocusTick,
     setSelectedIdsProvider, setSplit, setUiPrefs, setQuickOpen, setDuplicatesOpen, setHelpOpen,
     stats, startIndexer, tabs, titleForPaper, toast, toasts, toggleDetails, toggleLeft, uiPrefs, undoToast,

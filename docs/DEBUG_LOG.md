@@ -715,6 +715,136 @@
 
 ---
 
+### P3-12 `all-fields` 检索 SQL 占位符与参数个数不匹配（波及参考文献「查库」）
+
+- **现象**：文库搜索切到「全部字段」（`all-fields`）或点击阅读器参考文献里的「查库」时直接报错，无法返回结果。
+- **根因**：`packages/core/src/library/search.ts` 的 `all-fields` 分支 SQL 里实际有 **11 个 `?`**（标题/作者/年份/会议/摘要/DOI/arXiv/关键词/出版者/citekey/标签），代码却固定 `for (let i = 0; i < 12; i += 1) params.push(pat)` 推入 12 个参数，SQLite 预编译语句直接拒绝。`RefsView` 的「查库」恰好使用 `scope: 'all-fields'`，被同一根因击中。
+- **修复**：从 `allFieldsSql.match(/\?/g)` 统计真实占位符数量再 push 参数；`packages/core/test/library.test.ts` 新增一条针对真实 SQLite 的 `all-fields` 测试，覆盖标题、DOI、作者+年份+会议组合与否定多词查询。
+- **证据**：新增单测断言 `total` 依次为 1 / 1 / 1 / 0 并通过；修复后参考文献「查库」在隔离库实测把 `[46] Attention is all you need` 标记为「已在库中」（见 `docs/images/showcase/reader-refs.png`）。
+- **防回归**：手写 LIKE 多字段 SQL 时参数个数必须由 SQL 文本里的 `?` 推导，不允许手填魔法数字；每种 `SearchScope` 至少要有一条对真实 SQLite 执行的集成测试。
+
+### P3-13 高 DPI 屏幕下 PDF canvas 被 `dpr` 二次缩放
+
+- **现象**：在 `devicePixelRatio > 1`（Windows 125%/150% 缩放或高分屏）环境下，PDF 画布内容被二次放大/裁切，无法铺满页面框。
+- **根因**：`PdfPageView.tsx` 先用 `page.getViewport({ scale: cssScale * dpr })` 构造了已含 `dpr` 的 `viewport`，又在 `page.render(...)` 里传 `transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined`，坐标被乘了两次 `dpr`。
+- **修复**：删掉多余的 `transform` 参数，只保留含 `dpr` 的 `viewport` 与 CSS 尺寸 `canvas.style.width/height`。
+- **证据**：在 2× DPR 的 Electron 窗口实拍 15 页论文，`reader-hero.png` 等截图中页面文字与 Figure 1 完整铺满页面框。
+- **防回归**：pdf.js 5.x 的 `viewport` 已经定义了 canvas 像素坐标系，不要再叠加一层 `dpr` 仿射矩阵；改渲染参数后必须在 DPR=1 与 DPR≠1 两种环境各看一眼。
+
+### P3-14 暖黄/羊皮纸只改底色被白 canvas 盖住，夜间纸色只降亮度不反色
+
+- **现象**：切换「暖黄」「羊皮纸」后页面看起来仍是白纸（或两档几乎无差）；切换「夜间」纸张后 canvas 仍是大片白底，只是从亮白变成灰白。
+- **根因**：`.page-box[data-paper-theme=...]` 只设置了容器 `background`，而 pdf.js 画出的 canvas 自带不透明白色背景，把容器底色完全盖住；夜间规则只写了 `filter: brightness(0.85)`，没有反相。
+- **修复**：给三档纸色分别写 canvas filter 配方：暖黄 `brightness(0.85) sepia(0.41)` 配 `#f7ecd5`，羊皮纸 `brightness(0.78) sepia(0.6)` 配 `#f0e0c0`，夜间 `invert(0.9) hue-rotate(180deg) brightness(0.92) contrast(0.96)` 配 `#1b1a18`（`hue-rotate(180deg)` 抵消 `invert` 对彩色高亮和插图的色相翻转）。
+- **证据**：`reader-sepia.png`（浅奶油暖黄）、`reader-parchment.png`（深米羊皮纸）、`dark-reader.png`（深色底）三档纸色区分清晰，黑色文字锐利，批注高亮与区域框颜色未被滤镜污染。
+- **防回归**：带独立背景色 canvas 的主题不能只改外层 `background`；夜间反相必须配合 `hue-rotate` 保护彩色语义，改完用真实彩色批注截图验收。
+
+### P3-15 页内查找条与区域框选提示定位漂移、贴到窗口顶部
+
+- **现象**：按 `Ctrl+F` 打开的查找条（以及 `Alt+4` 的「在页面上拖拽框选区域」提示）没有出现在 PDF 页面视口内，而是贴到整个标签页容器顶部，遮挡标签栏。
+- **根因**：`.findbar` 与 `.area-hint` 都是 `position: absolute; top: 8px`，但它们原来的父级（`.reader-body` / `.reader-pane`）全是 `position: static`，绝对定位一路向上找到窗口级定位祖先，`top: 8px` 因此相对窗口顶部计算。
+- **修复**：在 `ReaderPane.tsx` 用新的 `.pdf-stage`（`position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column`）把 `.pdf-scroll`、`.findbar`、`.area-hint` 包在一起，并给 `.pdf-scroll` 补 `min-height: 0`。
+- **证据**：`reader-find.png` 中查找条稳定落在 PDF 视口右上角（`4/8` 计数与 8 处高亮同框），不压标签栏；`reader-hero.png` 顶部区域提示位置正常。
+- **防回归**：写 `position: absolute` 浮层时先检查祖先链上是否有明确的 `position: relative` 包含块，特别是放在 flex 布局兄弟分支里的浮层。
+
+### P3-16 智能目录与翻译小节标题编号重复（`3.1 3.1 Encoder...`）
+
+- **现象**：无原生书签 PDF 的智能目录显示 `3.1 3.1 Encoder and Decoder Stacks` 这类重复编号；翻译面板「本页小节翻译」标题同样把编号写两遍。
+- **根因**：解析器返回的 `outline` / `sections` 中 `label` 是编号（如 `3.1`），而 `title` 字段本身已经包含编号；渲染层统一写了 `` `${o.label} ${o.title}` ``（以及 `{s.label} {s.title}`）。
+- **修复**：三处智能目录映射与 `TranslatePanel` 小节标题统一改为 `label || title`（有 `label` 时它已是完整标题文本，不再拼接）。
+- **证据**：`reader-translate.png` 中本页小节标题无重复编号，`reader-hero.png` 目录树标题正常。
+- **防回归**：消费解析器结构化字段前先打印一条真实样本确认 `label`/`title` 的语义边界，不要凭字段名猜拼法。
+
+### P3-17 参考文献侧栏序号全部偏一（`[47]` 对应原文 `[46]`）
+
+- **现象**：BERT 参考文献左栏把 Attention 显示成 `[47] Attention is all you need`，而 PDF 原文里是 `[46]`，点击对照时序号对不上。
+- **根因**：`paper-core` 解析出的 `r.index` 已经是 1-based 文献编号，侧栏渲染时又写了 `[{r.index + 1}]`。
+- **修复**：`RefsView` 改为直接渲染 `[{r.index}]`。
+- **证据**：`reader-refs.png` 左栏显示 `[46] Attention is all you need`，与同屏 PDF 第 11 页原文 `[46] Vaswani...` 一致。
+- **防回归**：同一索引在解析层与展示层只能做一次 +1 转换；UI 编号字段命名加注释说明是否 0-based。
+
+### P3-18 跨窗口/跨分屏修改批注后，本窗口批注层与列表不刷新
+
+- **现象**：在窗口 B（或分屏另一侧、文库合并）新增/删除/合并批注后，窗口 A 的 PDF 批注层和右侧批注列表仍显示旧数据，要重开标签才更新。
+- **根因**：`ReaderPane` 只在挂载、本窗口内主动增删批注时调用 `refreshAnnotations()`，没有订阅主进程广播的 `window.gather.library.onLibraryChanged` 事件。
+- **修复**：`ReaderPane` 新增对 `onLibraryChanged` 的订阅，过滤 `reason` 以 `annotation.` 开头或为 `paper.merge` 且 `paperIds` 包含当前 `paperId` 的事件，100ms 防抖后 `refreshAnnotations()`，卸载时清理定时器与退订函数。
+- **证据**：多窗口与跨面板场景下批注层与右栏随广播自动刷新；`npm run typecheck` 通过。
+- **防回归**：多窗口单后端架构里，凡是有持久化共享状态的视图都必须订阅变更广播，不能只信本组件内存 state。
+
+### P3-19 同篇论文的笔记回跳丢失批注级定位与绿框描边
+
+- **现象**：在右栏笔记里点击指向**当前这篇论文**的「回跳原文 · P.X」链接，页面只翻到对应页，不会像跨论文跳转那样用描边框精准框出被引用的那句高亮。
+- **根因**：`ReaderRightPanel` 给 `NotePanel` 的 `onJumpPaper` 写了分支：`if (targetPaperId === props.paperId) props.onJumpPage(pageIndex ?? 0)`，把 `annotationId` 直接丢掉了；只有跨论文分支才走带 `focus: { pageIndex, annotationId }` 的 `ws.openPaper`。
+- **修复**：去掉特判分支，同篇与跨篇统一调用 `ws.openPaper(targetPaperId, { focus: { pageIndex, annotationId } })`。
+- **证据**：`reader-backlink.png` 中点击笔记里的 `回跳原文 · P.8` 后跳到第 8 页，并用 `.pulse-rect` 描边框框住对应高亮句。
+- **防回归**：「同对象快捷分支」容易漏掉富参数；深链跳转统一收敛到单一入口 `ws.openPaper`，不在调用处另写简化版。
+
+### P3-20 在文库标签触发「向右分屏对照阅读」退化为普通打开
+
+- **现象**：在文库列表选中一篇论文按 `Ctrl+Enter`（或右键「向右分屏对照阅读」），如果当前激活标签是「文库」而不是阅读标签，结果只是在当前标签打开论文，没有分屏。
+- **根因**：`LibraryView` 的右键菜单、`library.openSplit` 命令分支和双击修饰键处理都只判断 `ws.activeTab.kind === 'paper'`，不满足就回退 `openPaperInTab`；三处重复逻辑互相还不一致（双击分支在 `paperId` 相同时也会分屏失败）。
+- **修复**：在 `workspace.tsx` 收敛出唯一的 `openSplitWithPaper(paperId)`：当前是不同论文的阅读标签就直接分屏；否则用 `recentPaperTabIdRef`（或最近的另一篇阅读标签）切到该阅读标签再分屏；确实没有其他论文标签时才普通打开。`LibraryView` 三处入口与全局 `library.openSplit` 命令统一改调它。
+- **证据**：从文库列表触发 `Ctrl+Enter` 后稳定得到左右双阅读器分屏，`reader-split.png` 左侧 Attention P.3、右侧 BERT P.1，顶部「同步缩放」可用。
+- **防回归**：同一用户意图有菜单、快捷键、鼠标三个入口时，必须共享同一个 store action，不在组件里各写一份条件分支。
+
+### P3-21 文库列表「年份 / 状态」表头与单元格文字错位
+
+- **现象**：列表表头的「状态」与下面每一行的「已读 / 在读」水平错开约 12px，「年份」数字与表头右缘不齐。
+- **根因**：行内单元格或列宽样式带了隐式 padding/`box-sizing` 差异，而表头对应 `<span style={{ width: 96 }}>状态</span>` 没有设置 `boxSizing: 'border-box'` 与一致的 `paddingLeft: 12` / `paddingRight: 8`。
+- **修复**：表头与行内「年份」「状态」三处统一补 `boxSizing: 'border-box'` 与相同内边距（年份右内边距 8，状态左内边距 12）。
+- **证据**：`library-overview.png`、`library-fulltext.png` 中表头「年份」「状态」与下方每一行文字严格对齐。
+- **防回归**：自绘表格的表头与行单元格必须共享同一套宽度 + `box-sizing` + padding 常量，不要内联各写一半。
+
+### P3-22 全文检索命中摘要与标题挤在一行被截断
+
+- **现象**：全文检索命中 10 篇论文时，每条结果下方的 `P.2: … Attention mechanisms…` 摘要与标题处在同一个 flex 行里，被挤压省略，页码与上下文看不清。
+- **根因**：`.row` 固定行高布局下 `.title-text` 与 `.snippet-text` 同在 `.c-title` 弹性容器里并排排列，而 `.snippet-text` 是 `white-space: nowrap` 的单行省略样式，导致标题和摘要互相抢宽度。
+- **修复**：命中且有摘要的行加 `.has-snippet` 类，行高改为 `min-height: 56px` 自适应，`.c-title` 允许换行并让 `.snippet-text` `flex: 0 0 100%` 独占第二行；星标、作者、年份、状态、标签列顶部对齐。
+- **证据**：`library-fulltext.png` 每条命中结果上方是完整标题，下方独立一行显示 `P.页码` 与黄色高亮命中词摘要，10 条清晰可读。
+- **防回归**：主副双行文本列表不要假设「标题永远一行放得下」；副信息需要完整阅读时显式给整行宽度，别依赖 flex 自动收缩。
+
+### P3-23 批注气泡弹出即 `focus()` 输入框，清空 PDF 原生蓝底选区
+
+- **现象**：鼠标划选一段英文后批注气泡正常弹出，但 PDF 上刚选中的蓝色高亮底色立刻消失，用户无法对照原文确认要批注的是哪几行。
+- **根因**：`SelectionBubble.tsx` 在定位气泡的 `useLayoutEffect` 末尾执行了 `inputRef.current?.focus()`；焦点进入 `<textarea>` 后，浏览器原生 DOM Selection 的视觉选中态被清掉/转移。
+- **修复**：移除 `inputRef` 与自动 `focus()`，只让气泡停在选区下方；用户想写批注想法时再自行点进输入框（点色板或图标按钮直接落批注的路径不受影响）。
+- **证据**：`reader-bubble.png` 中三行英文选区保持完整蓝底，下方气泡、七色色板与中文批注草稿同时可见。
+- **防回归**：划词浮层/工具条默认不抢输入焦点；需要快捷键响应时用 document 级监听，只有用户显式点击输入框才聚焦。
+
+### P3-24 批注气泡第二行四个操作按钮折行挤压
+
+- **现象**：气泡底部「加入笔记 / 复制引用 / 翻译（T）/ 解释」四个按钮在窄宽度下折成两行或文字换行，图标与文字错位。
+- **根因**：`.selection-bubble` 设了 `max-width: 340px` 且未设固定宽度，`.bubble-row` 允许 `flex-wrap: wrap`；第二行四个按钮加图标总宽超过 340px 就被迫折行。
+- **修复**：气泡宽度改为 `width: 396px; max-width: calc(100vw - 16px)`，`.bubble-row` 改 `flex-wrap: nowrap`，`.bubble-row .btn` 加 `white-space: nowrap`，内边距微调为 8px。
+- **证据**：`reader-bubble.png` 第二行四个按钮单行等距排开，图标与文字居中对齐，小窗口下也不超屏幕。
+- **防回归**：固定内容数量的工具条用 `nowrap` + 合理固定宽度 + 视口上限约束，比放任 wrap 更可控。
+
+### P3-25 图表列表出现「图 Figure 1 · Figure 1:」三重前缀且 90 字断词
+
+- **现象**：左栏「图表」每条显示成 `图 Figure 1 · Figure 1: The Transformer - model...`，中文「图」、英文标签 `Figure 1` 与 caption 正文开头的 `Figure 1:` 重复三次；90 字硬切还经常把英文单词从中间砍断。
+- **根因**：`FiguresView` 同时拼了 `kindLabel[c.kind]`（`图`/`表`）、`c.label` 和未经过去前缀处理的 `c.text`，并用 `c.text.slice(0, 90)` 定长截断。
+- **修复**：去掉 `kindLabel` 前缀，只用 `c.label` 作标题；用转义后的 label 正则去掉 `c.text` 开头的重复标签；摘要压平空白后按 135 字截断，超出部分回退到最后一个空白处再加省略号。
+- **证据**：`reader-figures.png` 列表显示 `Figure 1 · The Transformer - model architecture. (P.3)`、`Table 2 · ... (P.8)` 等 6 条干净条目，无重复前缀、无单词腰斩。
+- **防回归**：结构化数据已有 `label` 字段时，展示层不要从原始 `text` 里再拼一次标签；面向英文文献的截断必须做词边界回退。
+
+### P3-26 批注卡片引文 220 字硬截断切断英文单词
+
+- **现象**：右侧批注列表里较长的英文引文在末尾显示成 `...new state-of-the-art BLEU scor…`，单词被从中间切断。
+- **根因**：`AnnotationList` 直接用 `a.text.slice(0, 220)` 拼接省略号，不看词边界。
+- **修复**：超过 220 字时先 `.slice(0, 220).replace(/\s+\S*$/, '')` 回退到最后一个完整单词末尾，再拼 `…`。
+- **证据**：`reader-figures.png` 右栏引文截断在完整的词（`...establishing a...`）后加省略号，不再切半个单词。
+- **防回归**：拉丁文本定长摘要统一用「slice + 去尾部非空白残词」模式，不要裸 `slice`。
+
+### P3-27 `packages/core` 类型检查报 `BodyInit` 不兼容
+
+- **现象**：对 `packages/core` 执行 `tsc -p packages/core/tsconfig.json --noEmit` 时，`src/services/ssrf.ts` 的 `fetch` 调用报 `body` 类型不匹配（`opts.body as BodyInit | undefined` 与当前类型声明中的 `fetch` 入参 `RequestInit` 的 `body` 不一致）。
+- **根因**：`safeFetchBytes` 里把 body 强转成 `BodyInit`，但该项目 `tsc` 使用的 lib / 类型来源中 `fetch` 签名要求的是 `RequestInit['body']`，两者在当前 TS lib 版本下不完全等价。
+- **修复**：改为 `body: opts.body as RequestInit['body']`，与 `fetch` 的 `RequestInit` 入参类型对齐。
+- **证据**：`npm run typecheck`（core、paper-core、editor、desktop、cli 五个 tsconfig）全部零错误通过。
+- **防回归**：调用全局 `fetch` 时参数类型直接从 `RequestInit` 索引取值，不手写跨 lib 容易漂移的 `BodyInit` 别名。
+
+---
+
 ## 维护约定
 
 新增记录时复制以下结构：

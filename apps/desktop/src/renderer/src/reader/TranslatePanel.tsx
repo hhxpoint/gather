@@ -176,10 +176,10 @@ export function TranslatePanel(props: TranslatePanelProps): ReactNode {
           pageSections.map(s => (
             <div key={s.id} style={{ borderBottom: '1px dashed var(--border)', padding: '6px 0' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <span className="hint-text" style={{ fontWeight: 500 }}>{s.label} {s.title}</span>
+                <span className="hint-text" style={{ fontWeight: 500 }}>{s.label || s.title}</span>
                 <button
                   className="btn small ghost"
-                  onClick={() => translateBlock(s.id, s.text, `${s.label} ${s.title}`)}
+                  onClick={() => translateBlock(s.id, s.text, s.label || s.title)}
                 >
                   译
                 </button>

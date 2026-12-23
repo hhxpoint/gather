@@ -596,6 +596,13 @@ mark {
   padding: 0 1px;
 }
 .snippet-text { font-size: 12px; color: var(--text-2); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row.has-snippet { height: auto; min-height: 56px; padding-top: 7px; padding-bottom: 7px; align-items: flex-start; }
+.row.has-snippet .c-star { height: 20px; }
+.row.has-snippet .c-title { flex-wrap: wrap; row-gap: 4px; }
+.row.has-snippet .title-text { line-height: 1.4; }
+.row.has-snippet .snippet-text { flex: 0 0 100%; width: 100%; line-height: 1.45; color: var(--text-3); }
+.row.has-snippet > .c-meta, .row.has-snippet > .meta-year, .row.has-snippet > span:not(.c-title):not(.c-star):not(.c-tags) { padding-top: 1px; }
+.row.has-snippet > .c-tags { padding-top: 2px; }
 
 .star-btn {
   border: 0;
@@ -1080,9 +1087,18 @@ mark {
 
 /* pdf scroll & pages */
 
+.pdf-stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
 .pdf-scroll {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   overflow: auto;
   background: var(--bg-base);
   position: relative;
@@ -1117,10 +1133,12 @@ mark {
 .page-box canvas {
   display: block;
 }
-.page-box[data-paper-theme="sepia"] { background: #fbf3db; }
-.page-box[data-paper-theme="parchment"] { background: #efe5ce; }
-.page-box[data-paper-theme="night"] canvas { filter: brightness(0.85); }
-.page-box[data-paper-theme="night"] { background: #262421; }
+.page-box[data-paper-theme="sepia"] { background: #f7ecd5; }
+.page-box[data-paper-theme="sepia"] canvas { filter: brightness(0.85) sepia(0.41); }
+.page-box[data-paper-theme="parchment"] { background: #f0e0c0; }
+.page-box[data-paper-theme="parchment"] canvas { filter: brightness(0.78) sepia(0.6); }
+.page-box[data-paper-theme="night"] { background: #1b1a18; }
+.page-box[data-paper-theme="night"] canvas { filter: invert(0.9) hue-rotate(180deg) brightness(0.92) contrast(0.96); }
 
 .textLayer {
   position: absolute;
@@ -1228,13 +1246,15 @@ mark {
   border: 1px solid var(--border);
   border-radius: var(--radius-m);
   box-shadow: var(--shadow-overlay);
-  padding: 6px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-width: 340px;
+  width: 396px;
+  max-width: calc(100vw - 16px);
 }
-.bubble-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.bubble-row { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+.bubble-row .btn { white-space: nowrap; }
 .bubble-color {
   width: 20px;
   height: 20px;

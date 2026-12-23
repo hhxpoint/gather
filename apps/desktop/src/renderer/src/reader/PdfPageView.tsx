@@ -90,11 +90,11 @@ export function PdfPageView(props: PdfPageViewProps): ReactNode {
       canvas.style.height = `${Math.floor(cssViewport.height)}px`;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
+      // viewport already scales by dpr; an extra transform would multiply coordinates by dpr twice
       const renderTask = page.render({
         canvas,
         canvasContext: ctx,
         viewport,
-        transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
       });
       onCancel(() => {
         try {

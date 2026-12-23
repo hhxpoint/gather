@@ -28,7 +28,6 @@ interface SelectionBubbleProps {
 export function SelectionBubble(props: SelectionBubbleProps): ReactNode {
   const { draft, color, onColorChange, onClose } = props;
   const ref = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
   const [note, setNote] = useState('');
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
 
@@ -43,7 +42,6 @@ export function SelectionBubble(props: SelectionBubbleProps): ReactNode {
     left = Math.min(Math.max(8, left), window.innerWidth - r.width - 8);
     if (top + r.height > window.innerHeight - 8) top = Math.max(8, draft.anchorY - r.height - 12);
     setPos({ left, top });
-    inputRef.current?.focus();
   }, [draft.anchorX, draft.anchorY]);
 
   const act = (fn: () => void) => (): void => {
@@ -81,7 +79,6 @@ export function SelectionBubble(props: SelectionBubbleProps): ReactNode {
         </button>
       </div>
       <textarea
-        ref={inputRef}
         className="bubble-input"
         placeholder="写点想法（可选，会随批注保存）…"
         value={note}

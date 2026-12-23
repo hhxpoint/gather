@@ -209,6 +209,28 @@ describe('FTS5 fulltext search, CJK trigram, snippets & query safety', () => {
     expect(tagScope.total).toBe(0);
     expect(paper.id).toBeTruthy();
   });
+
+  it('executes all-fields scope against SQLite with matching placeholder and parameter counts', async () => {
+    const root = makeTempDir();
+    const store = openStore(root);
+    await store.importPdf({
+      bytes: pdfBytes('af1'),
+      fileName: 'af1.pdf',
+      metadata: {
+        title: 'Attention Is All You Need',
+        authors: ['Ashish Vaswani', 'Noam Shazeer'],
+        year: 2017,
+        doi: '10.48550/arXiv.1706.03762',
+        venue: 'NeurIPS',
+      },
+      pageTexts: ['attention mechanisms replace recurrence entirely'],
+    });
+
+    expect(store.searchPapers({ query: 'Attention is all you need', scope: 'all-fields', limit: 5 }).total).toBe(1);
+    expect(store.searchPapers({ query: '10.48550/arXiv.1706.03762', scope: 'all-fields' }).total).toBe(1);
+    expect(store.searchPapers({ query: 'Vaswani 2017 NeurIPS', scope: 'all-fields' }).total).toBe(1);
+    expect(store.searchPapers({ query: 'Attention BERT', scope: 'all-fields' }).total).toBe(0);
+  });
 });
 
 describe('Trash, permanent deletion safety, FTS cleanup & undo restore', () => {
