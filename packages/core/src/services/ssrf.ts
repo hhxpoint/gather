@@ -6,7 +6,12 @@ export type LookupFn = (hostname: string) => Promise<string[]>;
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 export interface SafeFetchOptions {
+  /** Time budget for connecting and receiving the response headers (not the body). */
   timeoutMs?: number;
+  /** Abort when no body bytes arrive for this long (default 60 s). */
+  stallMs?: number;
+  /** Hard cap for the whole request including the body (default 10 min). */
+  maxTotalMs?: number;
   maxBytes?: number;
   maxRedirects?: number;
   /** Explicit opt-in for user-configured local services such as Ollama / LM Studio. */
@@ -22,6 +27,8 @@ export interface SafeFetchOptions {
 }
 
 const DEFAULT_TIMEOUT_MS = 12000;
+const DEFAULT_STALL_MS = 60000;
+const DEFAULT_MAX_TOTAL_MS = 10 * 60_000;
 const DEFAULT_MAX_BYTES = 20 * 1024 * 1024;
 const DEFAULT_MAX_REDIRECTS = 5;
 
@@ -186,14 +193,24 @@ async function readBodyCapped(
   res: Response,
   maxBytes: number,
   onProgress?: (loadedBytes: number, totalBytes: number | null) => void,
+  activity?: () => void,
+  signal?: AbortSignal,
 ): Promise<Uint8Array> {
+  /* Aborting must stop the read even when the Response stream is not wired to the fetch signal. */
+  const aborted = signal
+    ? new Promise<never>((_resolve, reject) => {
+      if (signal.aborted) reject(signal.reason);
+      else signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    })
+    : null;
   const cl = res.headers.get('content-length');
   const totalBytes = cl && Number.isFinite(Number(cl)) && Number(cl) >= 0 ? Number(cl) : null;
   if (totalBytes !== null && totalBytes > maxBytes) {
     throw new ServiceError('TOO_LARGE', `下载内容超过大小上限（${Math.round(maxBytes / 1024 / 1024)} MB）。`);
   }
   if (!res.body) {
-    const buf = new Uint8Array(await res.arrayBuffer());
+    const buf = new Uint8Array(await (aborted ? Promise.race([res.arrayBuffer(), aborted]) : res.arrayBuffer()));
+    activity?.();
     if (buf.byteLength > maxBytes) throw new ServiceError('TOO_LARGE', '下载内容超过大小上限。');
     onProgress?.(buf.byteLength, totalBytes ?? buf.byteLength);
     return buf;
@@ -203,9 +220,10 @@ async function readBodyCapped(
   let total = 0;
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      const { done, value } = aborted ? await Promise.race([reader.read(), aborted]) : await reader.read();
       if (done) break;
       if (value) {
+        activity?.();
         total += value.byteLength;
         if (total > maxBytes) {
           await reader.cancel().catch(() => undefined);
@@ -215,6 +233,9 @@ async function readBodyCapped(
         onProgress?.(total, totalBytes);
       }
     }
+  } catch (err) {
+    await reader.cancel().catch(() => undefined);
+    throw err;
   } finally {
     reader.releaseLock();
   }
@@ -234,8 +255,15 @@ export interface SafeFetchResult {
   body: Uint8Array;
 }
 
+/* Process-wide fetch used when a call site passes no fetchFn (Electron main installs a
+   system-proxy-aware implementation; tests and CLI keep Node's global fetch). */
+let defaultFetchImpl: FetchLike | null = null;
+export function setDefaultFetch(fn: FetchLike | null): void {
+  defaultFetchImpl = fn;
+}
+
 export async function safeFetchBytes(rawUrl: string, opts: SafeFetchOptions = {}): Promise<SafeFetchResult> {
-  const fetchImpl: FetchLike = opts.fetchFn ?? ((u, init) => fetch(u, init));
+  const fetchImpl: FetchLike = opts.fetchFn ?? defaultFetchImpl ?? ((u, init) => fetch(u, init));
   const maxRedirects = opts.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
   const maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES;
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -244,9 +272,35 @@ export async function safeFetchBytes(rawUrl: string, opts: SafeFetchOptions = {}
   let current = rawUrl;
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
     const url = await assertSafeRemoteUrl(current, { allowLocal: opts.allowLocal, lookupFn: opts.lookupFn });
-    const signals: AbortSignal[] = [AbortSignal.timeout(timeoutMs)];
-    if (opts.signal) signals.push(opts.signal);
-    const signal = signals.length === 1 ? signals[0] : AbortSignal.any(signals);
+    /* One controller drives the whole hop. The header budget is short; the body phase only aborts
+       on a stall (no bytes for stallMs) or when the total cap is hit, so a large PDF on a slow
+       link can take minutes without being cut off. */
+    const stallMs = opts.stallMs ?? DEFAULT_STALL_MS;
+    const maxTotalMs = opts.maxTotalMs ?? DEFAULT_MAX_TOTAL_MS;
+    const controller = new AbortController();
+    const markAbort = (kind: 'headers' | 'stall' | 'total'): void => {
+      if (!controller.signal.aborted) controller.abort(new DOMException(kind, 'TimeoutError'));
+    };
+    const forwardAbort = (): void => { if (!controller.signal.aborted) controller.abort(opts.signal?.reason); };
+    if (opts.signal?.aborted) forwardAbort();
+    else opts.signal?.addEventListener('abort', forwardAbort, { once: true });
+    const totalTimer = setTimeout(() => markAbort('total'), maxTotalMs);
+    const headerTimer = setTimeout(() => markAbort('headers'), timeoutMs);
+    let stallTimer: ReturnType<typeof setTimeout> | null = null;
+    const armStall = (): void => {
+      if (stallTimer) clearTimeout(stallTimer);
+      stallTimer = setTimeout(() => markAbort('stall'), stallMs);
+    };
+    const mapAbort = (err: unknown): ServiceError => {
+      if (opts.signal?.aborted) return new ServiceError('ABORTED', '请求已取消。', { cause: err });
+      const kind = controller.signal.reason instanceof DOMException ? controller.signal.reason.message : '';
+      if (kind === 'stall') return new ServiceError('TIMEOUT', `下载中断：连续 ${Math.round(stallMs / 1000)} 秒没有收到数据。`, { cause: err });
+      if (kind === 'total') return new ServiceError('TIMEOUT', `下载总时长超过 ${Math.round(maxTotalMs / 60000)} 分钟上限。`, { cause: err });
+      if (kind === 'headers' || (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError'))) {
+        return new ServiceError('TIMEOUT', '请求超时。', { cause: err });
+      }
+      return toServiceError(err);
+    };
 
     let res: Response;
     try {
@@ -255,17 +309,19 @@ export async function safeFetchBytes(rawUrl: string, opts: SafeFetchOptions = {}
         headers: opts.headers,
         body: opts.body as RequestInit['body'],
         redirect: 'manual',
-        signal,
+        signal: controller.signal,
       });
     } catch (err) {
-      if (opts.signal?.aborted) throw new ServiceError('ABORTED', '请求已取消。', { cause: err });
-      if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
-        throw new ServiceError('TIMEOUT', '请求超时。', { cause: err });
-      }
-      throw toServiceError(err);
+      clearTimeout(headerTimer); clearTimeout(totalTimer); if (stallTimer) clearTimeout(stallTimer);
+      opts.signal?.removeEventListener('abort', forwardAbort);
+      throw mapAbort(err);
+    } finally {
+      clearTimeout(headerTimer);
     }
 
     if ([301, 302, 303, 307, 308].includes(res.status)) {
+      clearTimeout(totalTimer); if (stallTimer) clearTimeout(stallTimer);
+      opts.signal?.removeEventListener('abort', forwardAbort);
       const loc = res.headers.get('location');
       if (!loc) throw new ServiceError('HTTP_ERROR', '重定向缺少 Location 响应头。', { status: res.status });
       if (hop === maxRedirects) throw new ServiceError('HTTP_ERROR', '重定向次数过多。', { status: res.status });
@@ -276,10 +332,19 @@ export async function safeFetchBytes(rawUrl: string, opts: SafeFetchOptions = {}
       continue;
     }
 
-    const body = await readBodyCapped(res, maxBytes, opts.onProgress).catch(err => {
+    armStall();
+    let body: Uint8Array;
+    try {
+      body = await readBodyCapped(res, maxBytes, opts.onProgress, armStall, controller.signal);
+    } catch (err) {
       if (opts.signal?.aborted) throw new ServiceError('ABORTED', '请求已取消。', { cause: err });
+      if (controller.signal.aborted) throw mapAbort(err);
       throw err;
-    });
+    } finally {
+      if (stallTimer) clearTimeout(stallTimer);
+      clearTimeout(totalTimer);
+      opts.signal?.removeEventListener('abort', forwardAbort);
+    }
     if (opts.expectedPdf && res.status >= 200 && res.status < 300) {
       const head = body.subarray(0, 1024);
       const text = new TextDecoder('latin1').decode(head);

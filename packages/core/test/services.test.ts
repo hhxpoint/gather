@@ -17,7 +17,10 @@ import {
   downloadOpenAccessPdf,
   mergeMetadataIntoPaper,
   protectTermsAndMarkup,
+  acquireOpenAccessPdf,
+  setDefaultFetch,
   translateEdgeBatch,
+  translateBlocksBatch,
   translateText,
   saveEncryptedApiKey,
   loadEncryptedApiKey,
@@ -440,6 +443,12 @@ describe('Translation pipeline', () => {
     expect(seen[0].url).not.toContain('edge.microsoft.com/translate/auth');
     expect(seen[0].init?.headers).toMatchObject({ Origin: 'https://www.microsoft.com', Referer: 'https://www.microsoft.com/' });
     expect(JSON.parse(String(seen[0].init?.body))).toEqual(['hello', 'world']);
+    expect(seen[0].url).toContain('from=en&');
+
+    /* `auto` must be sent as an empty `from`; the live endpoint answers HTTP 400 to from=auto. */
+    seen.length = 0;
+    await translateEdgeBatch(['hello'], 'auto', 'zh-CHS', { fetchFn, lookupFn: publicLookup });
+    expect(seen[0].url).toContain('from=&to=zh-CHS');
 
     const badCountFetch: FetchLike = async () => jsonRes([{ translations: [{ text: 'one' }] }]);
     await expect(translateEdgeBatch(['a', 'b'], 'en', 'zh-CHS', { fetchFn: badCountFetch, lookupFn: publicLookup }))
@@ -482,6 +491,315 @@ describe('Translation pipeline', () => {
 
     const skipped = await translateText('这是一段已经是中文的内容，不需要重复翻译。', { skipTargetLanguage: true, fetchFn: failFetch });
     expect(skipped.skipped).toBe(true);
+  });
+});
+
+describe('translateBlocksBatch (mirror page translation)', () => {
+  const edgeFetch: FetchLike = async (_url, init) => {
+    const arr = JSON.parse(String(init?.body)) as string[];
+    return jsonRes(arr.map(s => ({ translations: [{ text: `[译] ${s}` }] })));
+  };
+
+  it('translates every block, streams results and keeps keys stable', async () => {
+    const items = [
+      { key: 'b0', text: 'Attention lets the model focus on relevant input parts.' },
+      { key: 'b1', text: 'Figure 1 shows the overall transformer architecture.' },
+      { key: 'b2', text: 'We evaluate the approach on three public benchmarks.' },
+    ];
+    const seen: string[] = [];
+    const report = await translateBlocksBatch(items, {
+      engine: 'edge',
+      fetchFn: edgeFetch,
+      lookupFn: publicLookup,
+      onBlockResult: r => seen.push(r.key),
+    });
+    expect(report.failed).toEqual([]);
+    expect(report.results.map(r => r.key)).toEqual(['b0', 'b1', 'b2']);
+    expect(report.results.every(r => r.text.startsWith('[译] '))).toBe(true);
+    expect(seen.sort()).toEqual(['b0', 'b1', 'b2']);
+  });
+
+  it('isolates per-block failures without losing the other blocks', async () => {
+    const items = [
+      { key: 'ok1', text: 'Plain sentence one for the mirror layer.' },
+      { key: 'bad', text: 'This poisoned segment must fail the whole request.' },
+      { key: 'ok2', text: 'Plain sentence two for the mirror layer.' },
+    ];
+    const errors: string[] = [];
+    let badCalls = 0;
+    const countingFlaky: FetchLike = async (url, init) => {
+      const arr = JSON.parse(String(init?.body)) as string[];
+      if (arr.some(s => s.includes('poisoned'))) {
+        badCalls += 1;
+        throw new Error('upstream exploded');
+      }
+      return jsonRes(arr.map(s => ({ translations: [{ text: `[译] ${s}` }] })));
+    };
+    const report = await translateBlocksBatch(items, {
+      engine: 'edge',
+      fetchFn: countingFlaky,
+      lookupFn: publicLookup,
+      maxRetries: 1,
+      retryDelayMs: 1,
+      onBlockError: key => errors.push(key),
+    });
+    expect(report.results.map(r => r.key).sort()).toEqual(['ok1', 'ok2']);
+    expect(report.failed).toHaveLength(1);
+    expect(report.failed[0].key).toBe('bad');
+    expect(report.failed[0].message).toContain('upstream exploded');
+    expect(errors).toEqual(['bad']);
+    expect(badCalls).toBe(2);
+  });
+
+  it('retries transient failures and succeeds on a later attempt', async () => {
+    let edgeCalls = 0;
+    const flakyOnce: FetchLike = async (url, init) => {
+      edgeCalls += 1;
+      if (edgeCalls === 1) return jsonRes({ error: { message: 'Too Many Requests' } }, 429);
+      return edgeFetch(url, init);
+    };
+    const errors: string[] = [];
+    const report = await translateBlocksBatch(
+      [{ key: 'b0', text: 'Transient throttling should not lose this sentence.' }],
+      { engine: 'edge', fetchFn: flakyOnce, lookupFn: publicLookup, maxRetries: 2, retryDelayMs: 1, onBlockError: k => errors.push(k) },
+    );
+    expect(report.failed).toEqual([]);
+    expect(report.results[0]?.text.startsWith('[译] ')).toBe(true);
+    expect(errors).toEqual([]);
+    expect(edgeCalls).toBe(2);
+  });
+
+  it('gives up after maxRetries on a persistent transient failure', async () => {
+    let calls = 0;
+    const always429: FetchLike = async () => {
+      calls += 1;
+      return jsonRes({}, 429);
+    };
+    const report = await translateBlocksBatch(
+      [{ key: 'b0', text: 'Persistent throttling for the retry budget test.' }],
+      { engine: 'edge', fetchFn: always429, lookupFn: publicLookup, maxRetries: 2, retryDelayMs: 1 },
+    );
+    expect(calls).toBe(3);
+    expect(report.results).toEqual([]);
+    expect(report.failed[0]?.key).toBe('b0');
+  });
+
+  it('does not retry quota or configuration errors', async () => {
+    let calls = 0;
+    const quota: FetchLike = async () => {
+      calls += 1;
+      return jsonRes({ responseStatus: 403, responseDetails: 'MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY', responseData: { translatedText: 'MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY' } });
+    };
+    const report = await translateBlocksBatch(
+      [{ key: 'b0', text: 'Quota exhausted must fail fast without retries.' }],
+      { engine: 'mymemory', fetchFn: quota, lookupFn: publicLookup, maxRetries: 3, retryDelayMs: 1 },
+    );
+    expect(calls).toBe(1);
+    expect(report.failed).toHaveLength(1);
+    expect(report.failed[0]?.message).toMatch(/AVAILABLE FREE TRANSLATIONS/);
+  });
+
+  it('stops during retry backoff when aborted and reports no error', async () => {
+    const controller = new AbortController();
+    let calls = 0;
+    const always429: FetchLike = async () => {
+      calls += 1;
+      controller.abort();
+      return jsonRes({}, 429);
+    };
+    const errors: string[] = [];
+    const report = await translateBlocksBatch(
+      [{ key: 'b0', text: 'Abort while waiting for the retry delay.' }],
+      { engine: 'edge', fetchFn: always429, lookupFn: publicLookup, maxRetries: 3, retryDelayMs: 50, signal: controller.signal, onBlockError: k => errors.push(k) },
+    );
+    expect(report.results).toEqual([]);
+    expect(report.failed).toEqual([]);
+    expect(errors).toEqual([]);
+    expect(calls).toBe(1);
+  });
+
+  it('dedupes repeated keys and skips empty blocks', async () => {
+    let calls = 0;
+    const counting: FetchLike = async (url, init) => {
+      calls += 1;
+      return edgeFetch(url, init);
+    };
+    const seen: string[] = [];
+    const report = await translateBlocksBatch(
+      [
+        { key: 'b0', text: 'First occurrence of the duplicated key.' },
+        { key: 'b0', text: 'Second occurrence must be ignored.' },
+        { key: 'b1', text: '   ' },
+      ],
+      { engine: 'edge', fetchFn: counting, lookupFn: publicLookup, onBlockResult: r => seen.push(r.key) },
+    );
+    expect(report.results.map(r => r.key)).toEqual(['b0']);
+    expect(report.failed).toEqual([]);
+    expect(calls).toBe(1);
+  });
+
+  it('caches per block and reports fromCache on the second run', async () => {
+    const cacheMap = new Map<string, { translatedText: string; terms: Array<[string, string]>; engine: string }>();
+    const cache = {
+      getCachedTranslation: (k: string) => cacheMap.get(k) ?? null,
+      putCachedTranslation: (k: string, _s: string, t: string, e: string, terms: Array<[string, string]>) => {
+        cacheMap.set(k, { translatedText: t, terms, engine: e });
+      },
+    };
+    let calls = 0;
+    const counting: FetchLike = async (url, init) => {
+      calls += 1;
+      return edgeFetch(url, init);
+    };
+    const items = [
+      { key: 'b0', text: 'Cached sentence alpha for translation.' },
+      { key: 'b1', text: 'Cached sentence beta for translation.' },
+    ];
+    const first = await translateBlocksBatch(items, { engine: 'edge', fetchFn: counting, lookupFn: publicLookup, cache });
+    expect(first.results.every(r => !r.fromCache)).toBe(true);
+    const callsAfterFirst = calls;
+    const second = await translateBlocksBatch(items, { engine: 'edge', fetchFn: counting, lookupFn: publicLookup, cache });
+    expect(second.results.every(r => r.fromCache)).toBe(true);
+    expect(calls).toBe(callsAfterFirst);
+  });
+
+  it('stops early when the signal is already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    let calls = 0;
+    const counting: FetchLike = async (url, init) => {
+      calls += 1;
+      return edgeFetch(url, init);
+    };
+    const report = await translateBlocksBatch(
+      [{ key: 'b0', text: 'Never translated because aborted.' }],
+      { engine: 'edge', fetchFn: counting, lookupFn: publicLookup, signal: controller.signal },
+    );
+    expect(report.results).toEqual([]);
+    expect(report.failed).toEqual([]);
+    expect(calls).toBe(0);
+  });
+});
+
+describe('acquireOpenAccessPdf (reference import → download)', () => {
+  const pdfBytes = () => new TextEncoder().encode('%PDF-1.7\n% open-access copy\n%%EOF');
+  const pdfRes = () => new Response(pdfBytes(), { status: 200, headers: { 'content-type': 'application/pdf' } });
+  const htmlRes = () => new Response('<html>paywall</html>', { status: 200, headers: { 'content-type': 'text/html' } });
+
+  it('walks the arXiv mirrors in order and succeeds at export.arxiv.org when arxiv.org fails', async () => {
+    const seen: string[] = [];
+    const fetchFn: FetchLike = async (url) => {
+      seen.push(url);
+      if (url.startsWith('https://export.arxiv.org/pdf/')) return pdfRes();
+      if (url.startsWith('https://arxiv.org/pdf/')) return jsonRes({}, 503);
+      throw new Error('unexpected url ' + url);
+    };
+    const res = await acquireOpenAccessPdf({ title: 'LIBERO', arxivId: '2306.03310' }, { fetchFn, lookupFn: publicLookup });
+    expect(res.source).toBe('arxiv-export');
+    expect(new TextDecoder().decode(res.bytes)).toContain('%PDF-');
+    expect(seen).toEqual(['https://export.arxiv.org/pdf/2306.03310']);
+    expect(res.attempts.map(a => a.ok)).toEqual([true]);
+  });
+
+  it('falls back from export.arxiv.org to arxiv.org when the mirror fails', async () => {
+    const seen: string[] = [];
+    const fetchFn: FetchLike = async (url) => {
+      seen.push(url);
+      if (url.startsWith('https://export.arxiv.org/pdf/')) return jsonRes({}, 503);
+      if (url.startsWith('https://arxiv.org/pdf/')) return pdfRes();
+      throw new Error('unexpected url ' + url);
+    };
+    const res = await acquireOpenAccessPdf({ title: 'LIBERO', arxivId: '2306.03310' }, { fetchFn, lookupFn: publicLookup });
+    expect(res.source).toBe('arxiv');
+    expect(seen).toEqual(['https://export.arxiv.org/pdf/2306.03310', 'https://arxiv.org/pdf/2306.03310']);
+    expect(res.attempts.map(a => a.ok)).toEqual([false, true]);
+  });
+
+  it('discovers a publisher OA copy through OpenAlex by DOI and prefers the candidate link', async () => {
+    const seen: string[] = [];
+    const fetchFn: FetchLike = async (url) => {
+      seen.push(url);
+      if (url.startsWith('https://api.openalex.org/works/https://doi.org/')) {
+        return jsonRes({ title: 'LIBERO', doi: '10.48550/arxiv.2306.03310', open_access: { is_oa: true }, best_oa_location: { pdf_url: 'https://proceedings.mlr.press/v229/liu23b/liu23b.pdf' }, locations: [] });
+      }
+      if (url.startsWith('https://api.semanticscholar.org/')) return jsonRes({}, 429);
+      if (url === 'https://proceedings.mlr.press/v229/liu23b/liu23b.pdf') return pdfRes();
+      return htmlRes();
+    };
+    const res = await acquireOpenAccessPdf({ title: 'LIBERO', doi: '10.48550/arxiv.2306.03310', openAccessPdfUrl: 'https://example.com/broken.pdf' }, { fetchFn, lookupFn: publicLookup });
+    expect(res.source).toBe('openalex');
+    expect(res.url).toBe('https://proceedings.mlr.press/v229/liu23b/liu23b.pdf');
+    /* Discovery runs first, then the links are tried in order: candidate link, OpenAlex copy. */
+    expect(res.attempts.map(a => a.url)).toEqual(['https://example.com/broken.pdf', 'https://proceedings.mlr.press/v229/liu23b/liu23b.pdf']);
+    expect(seen.some(u => u.includes('api.openalex.org'))).toBe(true);
+  });
+
+  it('rejects HTML bodies and names every failed source in the error', async () => {
+    const fetchFn: FetchLike = async () => htmlRes();
+    await expect(acquireOpenAccessPdf({ title: 'Some paper', arxivId: '2401.00001' }, { fetchFn, lookupFn: publicLookup }))
+      .rejects.toMatchObject({ code: 'NO_PDF' });
+    try {
+      await acquireOpenAccessPdf({ title: 'Some paper', arxivId: '2401.00001' }, { fetchFn, lookupFn: publicLookup });
+    } catch (err) {
+      expect((err as Error).message).toContain('export.arxiv.org');
+      expect((err as Error).message).toContain('arxiv.org');
+      expect((err as Error).message).toContain('不是有效 PDF');
+    }
+  });
+
+  it('title-only hints need a close OpenAlex title match before any download', async () => {
+    const seen: string[] = [];
+    const fetchFn: FetchLike = async (url) => {
+      seen.push(url);
+      if (url.startsWith('https://api.openalex.org/works?search=')) {
+        return jsonRes({ results: [{ title: 'A completely different article about robots', publication_year: 2020, doi: '10.1/x', open_access: { is_oa: true }, best_oa_location: { pdf_url: 'https://example.com/wrong.pdf' }, locations: [] }] });
+      }
+      return htmlRes();
+    };
+    await expect(acquireOpenAccessPdf({ title: 'LIBERO: Benchmarking Knowledge Transfer for Lifelong Robot Learning', year: 2023 }, { fetchFn, lookupFn: publicLookup }))
+      .rejects.toMatchObject({ code: 'NO_PDF' });
+    expect(seen.some(u => u === 'https://example.com/wrong.pdf')).toBe(false);
+  });
+
+  it('honours a process-wide default fetch when no fetchFn is passed', async () => {
+    const calls: string[] = [];
+    setDefaultFetch(async (url) => { calls.push(url); return jsonRes({ ok: true }); });
+    try {
+      await safeFetchBytes('https://example.com/data', { lookupFn: publicLookup });
+      expect(calls).toEqual(['https://example.com/data']);
+    } finally {
+      setDefaultFetch(null);
+    }
+  });
+
+  it('keeps a slow but steady body streaming past the header timeout, aborts only on a stall', async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        for (let i = 0; i < 8; i += 1) {
+          await new Promise(r => setTimeout(r, 40));
+          controller.enqueue(new TextEncoder().encode(`%PDF-${i} `));
+        }
+        controller.close();
+      },
+    });
+    const slowSteady: FetchLike = async () => new Response(stream, { status: 200 });
+    const dl = await downloadOpenAccessPdf('https://example.com/slow.pdf', {
+      fetchFn: slowSteady, lookupFn: publicLookup, timeoutMs: 100, stallMs: 300,
+    });
+    expect(dl.totalBytes).toBeGreaterThan(20);
+
+    let pulled = 0;
+    const stalling = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        if (pulled === 1) controller.enqueue(new TextEncoder().encode('%PDF-1.7 first bytes'));
+        /* then never enqueue again */
+      },
+    });
+    const stallFetch: FetchLike = async () => new Response(stalling, { status: 200 });
+    await expect(downloadOpenAccessPdf('https://example.com/stall.pdf', {
+      fetchFn: stallFetch, lookupFn: publicLookup, timeoutMs: 1000, stallMs: 150,
+    })).rejects.toMatchObject({ code: 'TIMEOUT', message: expect.stringContaining('没有收到数据') });
   });
 });
 

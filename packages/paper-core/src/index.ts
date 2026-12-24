@@ -50,6 +50,7 @@ import {
 
 export type { TextToken, Line, Block, BBox, Column } from './types';
 export type { ClassifiedBlock, BlockRole, StructureOptions } from './structure';
+export type { MirrorBlock } from './mirror';
 export type { RawTextItem, TokenizeOptions, LineBuildingOptions } from './tokenize';
 export type { ColumnDetectResult, ColumnOptions, ReadingOrderOptions } from './layout';
 export type { XrefRepairResult, XrefRepairOptions } from './pdf-repair';
@@ -83,6 +84,7 @@ export {
   splitSentences,
 } from './summary';
 export { rebuildPdfXref } from './pdf-repair';
+export { selectMirrorBlocks, isTranslatableMirrorText } from './mirror';
 export { median, unionBox, overlapsVertically, overlapsHorizontally } from './types';
 
 /** Schema version of the parsed paper model. Bump when fields change semantics. */

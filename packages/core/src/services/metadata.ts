@@ -825,7 +825,10 @@ export async function downloadOpenAccessPdf(
   opts: {
     fetchFn?: FetchLike;
     lookupFn?: LookupFn;
+    /** Budget for headers only; the body may stream for up to maxTotalMs as long as bytes keep arriving. */
     timeoutMs?: number;
+    stallMs?: number;
+    maxTotalMs?: number;
     maxBytes?: number;
     signal?: AbortSignal;
     onProgress?: (loadedBytes: number, totalBytes: number | null) => void;
@@ -834,7 +837,9 @@ export async function downloadOpenAccessPdf(
   const res = await safeFetchBytes(url, {
     fetchFn: opts.fetchFn,
     lookupFn: opts.lookupFn,
-    timeoutMs: opts.timeoutMs ?? 120_000,
+    timeoutMs: opts.timeoutMs ?? 30_000,
+    stallMs: opts.stallMs ?? 60_000,
+    maxTotalMs: opts.maxTotalMs ?? 30 * 60_000,
     maxBytes: opts.maxBytes ?? 120 * 1024 * 1024,
     signal: opts.signal,
     expectedPdf: true,
@@ -848,4 +853,133 @@ export async function downloadOpenAccessPdf(
     throw new ServiceError('HTTP_ERROR', `下载失败（HTTP ${res.status}）。`, { status: res.status });
   }
   return { bytes: res.body, finalUrl: res.url, totalBytes: res.body.byteLength };
+}
+
+export interface AcquirePdfHints {
+  title?: string | null;
+  doi?: string | null;
+  arxivId?: string | null;
+  year?: number | null;
+  firstAuthor?: string | null;
+  /** Direct link already known from a metadata candidate (tried first). */
+  openAccessPdfUrl?: string | null;
+}
+
+export type AcquirePdfSource = 'candidate' | 'arxiv' | 'arxiv-export' | 'openalex' | 'semantic-scholar';
+
+export interface AcquirePdfAttempt {
+  source: AcquirePdfSource;
+  url: string;
+  ok: boolean;
+  error?: string;
+}
+
+export interface AcquirePdfOptions extends MetadataLookupOptions {
+  onAttempt?: (attempt: AcquirePdfAttempt) => void;
+  /** Upper bound of download attempts (default 6). */
+  maxAttempts?: number;
+  stallMs?: number;
+  maxTotalMs?: number;
+  onProgress?: (loadedBytes: number, totalBytes: number | null) => void;
+}
+
+export interface AcquirePdfResult {
+  bytes: Uint8Array;
+  url: string;
+  source: AcquirePdfSource;
+  totalBytes: number;
+  attempts: AcquirePdfAttempt[];
+}
+
+const ACQUIRE_SOURCE_LABEL: Record<AcquirePdfSource, string> = {
+  candidate: '候选链接',
+  arxiv: 'arxiv.org',
+  'arxiv-export': 'export.arxiv.org',
+  openalex: 'OpenAlex',
+  'semantic-scholar': 'Semantic Scholar',
+};
+
+/**
+ * Build the ordered list of open-access PDF links worth trying for a paper:
+ * the known direct link, the arXiv mirrors, then links discovered through
+ * OpenAlex / Semantic Scholar (by DOI or title). Discovery failures are
+ * tolerated; the list may simply be shorter.
+ */
+export async function collectOpenAccessPdfUrls(hints: AcquirePdfHints, opts: MetadataLookupOptions = {}): Promise<Array<{ source: AcquirePdfSource; url: string }>> {
+  const out: Array<{ source: AcquirePdfSource; url: string }> = [];
+  const seen = new Set<string>();
+  const push = (source: AcquirePdfSource, url: string | null | undefined): void => {
+    if (!url) return;
+    const u = url.trim();
+    if (!/^https?:\/\//i.test(u) || seen.has(u)) return;
+    seen.add(u);
+    out.push({ source, url: u });
+  };
+  const arxivId = hints.arxivId ? normalizeArxivId(hints.arxivId) : null;
+  const doi = hints.doi ? normalizeDoi(hints.doi) : null;
+
+  push('candidate', hints.openAccessPdfUrl);
+  if (arxivId) {
+    push('arxiv-export', `https://export.arxiv.org/pdf/${arxivId}`);
+    push('arxiv', `https://arxiv.org/pdf/${arxivId}`);
+  }
+  if (doi) {
+    try {
+      const oa = await openalexByDoi(doi, opts);
+      push('openalex', oa?.openAccessPdfUrl);
+    } catch { /* discovery is best effort */ }
+    try {
+      const s2 = await s2ByDoi(doi, opts);
+      push('semantic-scholar', s2?.openAccessPdfUrl);
+    } catch { /* discovery is best effort */ }
+  } else if (!arxivId && hints.title && hints.title.trim().length >= 12) {
+    try {
+      const cands = await openalexSearch(hints.title.slice(0, 200), opts);
+      const best = cands
+        .map(c => ({ c, sim: titleSimilarity(hints.title!, c.item.title) }))
+        .filter(x => x.sim >= 0.9 && (!hints.year || !x.c.item.year || Math.abs(x.c.item.year - hints.year) <= 1))
+        .sort((a, b) => b.sim - a.sim)[0];
+      push('openalex', best?.c.openAccessPdfUrl);
+      if (best && best.c.item.doi) {
+        try {
+          const s2 = await s2ByDoi(best.c.item.doi, opts);
+          push('semantic-scholar', s2?.openAccessPdfUrl);
+        } catch { /* best effort */ }
+      }
+    } catch { /* discovery is best effort */ }
+  }
+  return out;
+}
+
+/**
+ * Download an open-access PDF for a paper, walking the candidate links in
+ * order. Every attempt is validated (HTTP 2xx + `%PDF-` header). When all
+ * attempts fail the error message names each source and its reason.
+ */
+export async function acquireOpenAccessPdf(hints: AcquirePdfHints, opts: AcquirePdfOptions = {}): Promise<AcquirePdfResult> {
+  const links = (await collectOpenAccessPdfUrls(hints, opts)).slice(0, Math.max(1, opts.maxAttempts ?? 6));
+  const attempts: AcquirePdfAttempt[] = [];
+  for (const { source, url } of links) {
+    if (opts.signal?.aborted) throw new ServiceError('ABORTED', '下载已取消。');
+    try {
+      const dl = await downloadOpenAccessPdf(url, { ...opts, timeoutMs: opts.timeoutMs ?? 45_000, stallMs: opts.stallMs ?? 60_000 });
+      const attempt: AcquirePdfAttempt = { source, url, ok: true };
+      attempts.push(attempt);
+      opts.onAttempt?.(attempt);
+      return { bytes: dl.bytes, url: dl.finalUrl, source, totalBytes: dl.totalBytes, attempts };
+    } catch (err) {
+      if (opts.signal?.aborted) throw new ServiceError('ABORTED', '下载已取消。', { cause: err });
+      const attempt: AcquirePdfAttempt = { source, url, ok: false, error: err instanceof Error ? err.message : String(err) };
+      attempts.push(attempt);
+      opts.onAttempt?.(attempt);
+    }
+  }
+  const summary = attempts
+    .map(a => `${ACQUIRE_SOURCE_LABEL[a.source]}（${a.error ?? '失败'}）`)
+    .join('；');
+  throw new ServiceError(
+    'NO_PDF',
+    attempts.length > 0 ? `没有下载到开放获取 PDF：${summary}` : '没有找到可用的开放获取 PDF 链接（可能不是开放获取文献）。',
+    { detail: attempts },
+  );
 }

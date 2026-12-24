@@ -127,10 +127,16 @@ const api: GatherApi = {
       expectedVersion: opts?.expectedVersion,
     }),
     downloadPdf: (paperId, url) => invoke(IPC_CHANNELS.metaDownloadPdf, { paperId, url }),
+    attachPdfDialog: paperId => invoke(IPC_CHANNELS.metaAttachPdfDialog, { paperId }),
+    onDownloadProgress: cb => on(IPC_CHANNELS.metaDownloadProgress, cb),
   },
   translate: {
     translate: input => invoke(IPC_CHANNELS.trTranslate, input),
     cancel: requestId => invoke(IPC_CHANNELS.trCancel, { requestId }),
+    translateBlocks: input => invoke(IPC_CHANNELS.trBlocks, input),
+    cancelBlocks: requestId => invoke(IPC_CHANNELS.trBlocksCancel, { requestId }),
+    onBlockDelta: cb => on(IPC_CHANNELS.trBlocksDelta, cb),
+    onBlockDone: cb => on(IPC_CHANNELS.trBlocksDone, cb),
   },
   ai: {
     getConfig: () => invoke(IPC_CHANNELS.aiConfig),

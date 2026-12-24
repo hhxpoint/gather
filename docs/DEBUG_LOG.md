@@ -851,6 +851,76 @@
 - **证据**：新增两个用 `utimesSync` 强制 mtime 差 `<2ms` 的确定性测试，在旧实现上稳定失败（分别报 `expected 2 to be 3` 与未抛 `LibraryError`），修复后 `main-services.test.ts` 连跑 5 次全过；`npm run typecheck` 5 个 tsconfig 0 错误，全量 `npm test` 25 文件 221 通过 + 2 跳过（共 223 项），`npm run build` 与 `cli doctor --json` 通过。
 - **防回归**：文件 mtime 只能当粗筛提示，不能作为内容是否变化或乐观锁是否安全的唯一依据；依赖乐观锁保护的写路径必须在锁检查前把外部文件状态并入索引。测时间窗口类竞态用 `utimesSync` 构造确定时间差，不靠 `sleep`。
 
+### P3-29 对照翻译整页 0 译文：Edge 接口拒绝 `from=auto`（HTTP 400）
+- 现象：分屏右栏开启对照翻译后进度停在「译 0/16 重试 3」并持续累加失败，`lastError` 为「翻译服务暂时不可用（Edge：Edge 翻译返回 HTTP 400；MyMemory：MyMemory 返回 HTTP 429）」；同一天早些时候同一代码曾成功译出 40 块。
+- 根因：`translateEdgeBatch` 把设置里的默认源语言 `auto` 原样拼进 `from=auto`。用 `curl` 直连 `edge.microsoft.com/translate/translatetext` 对照验证：`from=auto` → `400 Bad Request`（空响应体），`from=en` / `from=`（空，服务端自动检测）/ `to=zh-CHS` 均 `200`。微软侧收紧了参数校验，与我们的载荷无关；失败后回退 MyMemory 又因匿名日配额（此前几轮测试已耗尽）返回 429，于是整页全失败。
+- 修复：`translateEdgeBatch` 中 `sourceLang === 'auto'` 映射为空字符串再编码。`translateBlocksBatch` 同时加入瞬时错误重试（`TIMEOUT / NETWORK / RATE_LIMITED / HTTP≥500` 指数退避最多 2 次；含 `AVAILABLE FREE TRANSLATIONS|QUOTA|NOT_CONFIGURED` 等消息不重试），单块仍失败则保留原文并计入「重试 N」。
+- 证据：单测 `translateEdgeBatch(['hello'], 'auto', ...)` 断言 URL 含 `from=&to=zh-CHS`；重试相关 5 个新用例（瞬时 429 后成功、持续失败恰好 3 次、配额错误只请求 1 次、退避期间 abort 不报错、重复 key 去重）全过；修复后真实应用 E2E 译出 123/123 块。
+- 防回归：第三方无文档接口的参数以「空值」表达自动检测更稳妥，不要臆造 `auto` 这类枚举；引擎层错误必须带可读原因透传到 UI（`lastError`），否则只能靠猜；网络类单测必须用注入 `fetchFn` 模拟 400/429/超时，而不是只测 happy path。
+
+### P3-30 对照翻译滚动后永不补翻：取消请求没清 `pending`，且多页并发轰炸引擎
+- 现象：翻到第 5 页再翻回第 1 页，第 1 页译文永远不再出现；首屏一次并发几十个请求极易触发限流。
+- 根因：页面滚出预取窗口时只调了 `cancelBlocks` 并删掉 `requestId → page` 映射，没有清该页 `pending` 集合；之后 effect 看到 `pending.size > 0` 就当作「在途」永久跳过。另外原实现每页各自 `translateBlocks`，主进程每批并发 3，多页叠加就是几十路并发 POST。
+- 修复：重写为每栏一个串行页队列（`requestMirrorPages`）：可见页优先、一次只跑一页、IPC 按块数/字符数分片；`releaseMirrorRequest` 在取消时同步清空 `pending` 并把该页失败数归零使其可重新排队；`failMirrorRequest` 在 IPC 本身被拒时把剩余块记为失败，防止自动重入死循环；某页零成功即熔断 15 秒；单页请求 240 秒兜底超时；空闲时按顺序把余下页面也翻完（结果进 SQLite 缓存）。`requestId` 加上每栏实例令牌，后台保活的多个阅读器不会串事件。
+- 证据：E2E 中滚回后译文正常出现，19 个侧栏页面全部带镜像层；`services.test.ts` 覆盖 `translateBlocksBatch` 失败隔离与重试上限。
+- 防回归：任何「取消异步任务」的分支都必须同时清理用户可见的 pending 状态；对共享的远端引擎一律串行/限速，不要让 UI 的可见性变化直接放大成并发数；IPC 校验失败属于不可重试错误，不能与网络瞬时错误走同一条自动重试路径。
+
+### P3-31 `ReaderPane` 新增 `useMemo` 后 React #310，整棵树空白
+- 现象：生产包表现为 `#root` 无子节点；`electron-vite dev` 拿到未压缩报错 `Rendered more hooks than during the previous render`，栈指向 `ReaderPane` 第 101 个 hook。
+- 根因：`ReaderPane` 在 `loading` / `loadError` 分支会提前 `return`，而新增的 `mirrorStatus = useMemo(...)` 放在这两个 `return` 之后：加载态渲染时少执行一个 hook，加载完成后再多执行一个，hook 数量前后不一致。
+- 修复：该处改为普通 IIFE 计算；并明确规则——`ReaderPane` 的所有 hook 必须放在第一个提前 `return` 之前（refs 在顶部、`useCallback`/`useEffect` 紧随其后）。
+- 证据：`git stash` 对照验证——不带改动能启动、带回 `useMemo` 必崩、改 IIFE 后启动正常；之后新增 6 个 `useRef` 与 3 个 `useCallback` 均放在提前返回之前，多轮真实启动与 E2E 无报错。
+- 防回归：给有提前返回的组件加 hook 时先定位第一个 `return`；只跑 typecheck 不能发现此类问题，改 `ReaderPane` 的 hook 后必须真实启动应用（E2E）验证。
+
+### P3-32 分屏右栏同步滚动完全不动：外壳不是列向 flex，`.pdf-scroll` 根本不可滚动
+- 现象：主栏滚到 `scrollTop=12936`，右栏始终 `0`；诊断读数 `sideScrollHeight === sideClientHeight === 20224`。
+- 根因：`.reader-pane.side` 只是 `flex: 0 0 46%` 的行向子项，内部没有 `display:flex; flex-direction:column`，内层 `.reader-pane` 被内容撑高，`.pdf-scroll` 的 `overflow:auto` 无从生效；`applyScrollRatio` 对它设 `scrollTop` 自然无效，右栏自身的滚轮事件也不在 `.pdf-scroll` 上触发，双向同步都断。
+- 修复：`.reader-pane.side` 改为列向 flex 容器并给内层 `.reader-pane` 设 `flex:1; min-height:0`；`ReaderPaneHandle.getScrollRatio/applyScrollRatio` 额外回退到最近可滚动祖先。
+- 证据：E2E 滚动同步 `before 445 → after 6504`；右侧译文块几何 `topFrac 0.0865 / hFrac 0.0189` 与解析块 `1-(710+13.5)/792`、`(12+3)/792` 完全一致。
+- 防回归：改阅读器布局 CSS 后必须实测「窄栏分屏」这一最紧的布局；同步逻辑不要假设滚动容器一定是某个固定 class。
+
+### P3-33 窄栏里画布比页面框大：canvas 按 `zoom` 渲染而布局框已被夹宽
+- 现象：右栏 `.page-box` 为 `600×776`，内部 canvas 却是 `612×792`（110% 时 673 宽）；译文块整体向右下偏移，英文行尾露出、标题译文上浮一行。
+- 根因：`layoutBoxes` 的页宽是 `min(页宽×zoom, 容器宽)`，但 `PdfPageView` 用 `getViewport({scale: zoom})` 设定 canvas CSS 尺寸，忽略 `cssWidth/cssHeight`。画布溢出页面框，所有按页面框百分比定位的覆盖层（文本层、批注、链接、译文）与像素错位，越靠右下越严重。
+- 修复：canvas 以页面框实际尺寸渲染：`scale = cssWidth / baseViewport.width`，像素尺寸 `× dpr`，文本层 `--scale-factor` 同步用该 scale；`cssWidth` 进入 effect 依赖。`MirrorLayer` 字号也按 `cssWidth / pageWidth` 的有效缩放估算。
+- 证据：E2E `geomSample` 中 `canvasW/H` 与 `pageW/H` 完全一致；截图核对标题「6 结论」精确压在「6 Conclusion」上，144% 与暖黄/夜间主题下无错位。
+- 防回归：覆盖层坐标全部以页面框为基准时，画布必须严格等于页面框；任何改动画布尺寸逻辑的提交都要在窄栏分屏下截图核对。
+
+### P3-34 同步滚动守卫被遮挡窗口锁死；E2E 在后台保活标签里选错节点
+- 现象：Windows 上窗口被其他窗口遮挡时 `requestAnimationFrame` 暂停，`ReaderView.mirror()` 置位的 `syncingRef` 永不复位，之后所有同步被忽略；另外 E2E 用 `.reader-pane:not(.side) .pdf-scroll` 取到隐藏标签里的阅读器，`scrollTop` 改了却不见效。
+- 根因：守卫复位依赖 rAF；阅读器标签保活挂载导致 DOM 中同时存在多个 `.reader-view`，`document.querySelector` 取第一个会命中隐藏实例。
+- 修复：守卫改为时间戳按方向判断（主栏事件 150ms 内忽略右栏回声，反之亦然），不依赖 rAF；E2E 改为取 `getBoundingClientRect` 可见的 `.reader-view`，并用 `:scope > .reader-pane` 区分主/侧栏，截图失败时回退 CDP `Page.captureScreenshot`，启动参数加 `--disable-backgrounding-occluded-windows` 等避免节流。
+- 证据：修复后 E2E 连续多轮 `scrollSync.moved = true`，`pageErrors = []`。
+- 防回归：UI 守卫状态不要绑定在 rAF/帧回调上；多窗口/多标签保活的应用做 DOM 查询时必须先按可见性过滤。
+
+### P3-35 打开「只有元数据、没有 PDF」的文献一直显示「正在打开 PDF…」
+- 现象：用户安装版 v0.3.1 里，通过参考文献「入库」加入的 LIBERO 标签永远停在「正在打开 PDF…」，不报错。
+- 根因：两层问题叠加。(1) 隐藏标签 60 秒释放后的「重新加载」守卫条件是 `!docRef.current && !loading && pageSizes === null && numPages === 0`，没有排除加载失败态：`pdf.source` 抛「未找到 PDF 文件」→ `loading=false` → 条件再次成立 → 再加载 → 再失败……隔离复现用 MutationObserver 统计到每秒约 250 次在 spinner/错误态之间切换，用户看到的主要是 spinner。(2) `ReaderPane` 的 `loading` 分支排在 `loadError` 之前渲染，循环中大部分帧都是 spinner。
+- 修复：守卫加上 `!loadError && source !== null`（只有「曾经加载成功、后被释放」的文档才自动重载）；同时区分「没有 PDF」与「文件损坏/丢失」：加载失败且条目 `storage === 'none'` 时渲染专门空状态「这篇文献还没有 PDF」，提供「下载开放获取 PDF」「关联本地 PDF…」「打开出版方页面」三个动作，并把失败原因内联显示。
+- 证据：E2E 打开元数据条目后 2 秒内 DOM 子树变更 0 次（修复前约 500 次）、无 spinner 残留；截图核对空状态；`pageErrors = []`。
+- 防回归：任何「自动重试/自愈」分支都必须把失败态排除在外；给 `ReaderPane` 加状态分支时先确认失败态不会被自愈逻辑重新触发。
+
+### P3-36 参考文献「入库」从不下载 PDF，且只试一条链接
+- 现象：用户从 DDPM 参考文献列表点「入库」加入 LIBERO 后，库里只有元数据（`storage='none'`），PDF 始终缺失。
+- 根因：`ReaderLeftPanel.RefsView.importRef` 写死 `importCandidate(best, { downloadPdf: false })`；主进程 `importCandidate` 即便开了下载也只尝试候选自带的一条 `openAccessPdfUrl`，失败即静默降级为仅元数据（`pdfError` 只有导入弹窗会显示）。此外取 `candidates[0]` 不校验标题/DOI 是否真是被引文献，「查库」只要有任意结果就标「已在库中」。
+- 修复：新增 `acquireOpenAccessPdf(hints)`：按「候选直链 → export.arxiv.org → arxiv.org → OpenAlex(DOI/标题) → Semantic Scholar」顺序发现并逐个尝试，每次校验 HTTP 2xx 与 `%PDF-` 文件头，全部失败时错误信息逐源列出原因（`NO_PDF`）。「入库」改为：先按 DOI/arXiv/标题精确核对本地库（命中则提示「已在库中」不重复入库）→ 检索元数据 → 用标题相似度 + 年份 + 置信度挑真正匹配的候选（DOI/arXiv 精确命中优先）→ `downloadPdf: true` 入库 → toast 明确告知「已入库并下载 PDF」或「已入库（仅元数据）— PDF 未下载：原因」。打开「文献」页时后台按 6 路并发用本地 SQLite 检索自动标出「已在库中」。文库列表给无 PDF 条目加「无 PDF」标记，右键菜单新增「下载开放获取 PDF」「关联本地 PDF…」。
+- 证据：单测覆盖镜像顺序回退、OpenAlex 发现出版方 OA 副本、HTML 页面拒绝与错误逐源汇总、仅标题时要求标题相似 ≥0.9、进程级默认 fetch；E2E 从 DDPM 参考文献「[4] Your GAN is secretly…」点入库，真实检索 + 下载成功，toast「已入库并下载 PDF」，活跃条目 +1。
+- 防回归：「入库」类功能端到端定义为「元数据 + PDF 都到位」，不能把下载做成可选分支后默认关闭；候选选择必须核对标识符/标题，禁止盲取第一个。
+
+### P3-37 45 秒总超时掐断大 PDF 下载（37 MB 在 200 KB/s 链路上必败）
+- 现象：点「下载开放获取 PDF」后报 `export.arxiv.org（The operation was aborted due to timeout）；arxiv.org（…timeout）`，而 curl 直连同一 URL 正常。
+- 根因：`safeFetchBytes` 用一个 `AbortSignal.timeout(timeoutMs)` 覆盖「连接 + 响应头 + 整个响应体」。LIBERO PDF 37.4 MB、实测链路约 130–200 KB/s，全量需 3–5 分钟，远超 45 秒；curl 之前只测了 1 KB Range 请求，掩盖了问题。
+- 修复：超时拆成三段——响应头预算 `timeoutMs`（默认 30 s）、响应体停滞看门狗 `stallMs`（连续 60 s 无字节才中止）、总时长 `maxTotalMs`（PDF 30 分钟）。响应体读取与 abort 做竞态并在中止时 `reader.cancel()`，即便底层 Response 流未绑定到 fetch 信号也能中断。主进程把下载进度以 `meta:downloadProgress` 推给发起窗口，阅读器空状态按钮显示「下载中 29.1 / 35.7 MB」。另加进程级 `setDefaultFetch`：主进程注入「系统代理感知」实现（`session.resolveProxy` 判定走代理时用 Chromium `net.fetch`，否则 Node fetch 保持 SSRF DNS 检查）。
+- 证据：单测「慢而稳定的流不受响应头超时影响 / 停滞才中止」通过；E2E 真实下载 LIBERO 37,420,885 字节（与 curl 全量字节数一致）并落库加载，耗时 294 s；小论文 2,215,244 字节 2.5–17 s；Electron 探针脚本确认 `resolveProxy → DIRECT`、Node/`net.fetch`/超时信号组合均 206。
+- 防回归：网络超时必须区分「建立连接/拿响应头」与「传输 body」；测下载链路要用全量字节数而不是 Range 1 KB；大文件 UI 必须有进度反馈。
+
+### P3-38 后导入的 PDF 与元数据条目变成两篇重复文献
+- 现象：参考文献入库只有元数据；用户之后手动把 PDF 拖进库里，会出现同一文献两条记录。
+- 根因：`importPdf` 的「占位条目升级」只按 digest 匹配 `storage='none'` 的条目，而元数据条目根本没有 digest，永远匹配不到，于是走到「全新条目」分支。
+- 修复：`findMetadataOnlyCounterpart` 在无 digest 命中时，按归一化 DOI 或归一化标题（长度 ≥12）在 `storage='none'` 的活跃条目中查找并绑定；`metadata_manual=1` 的条目只补空白列、不覆盖人工元数据。
+- 证据：单测：同 DOI（带 `https://doi.org/` 前缀）绑定成功且保留手工标题/作者；同标题（大小写/标点不同）绑定成功；库内活跃条目数保持 2。
+- 防回归：所有「稍后补文件」的入口（拖入、关联、下载）都要走同一条绑定规则；判断是否同一文献优先用标识符，其次归一化标题，不要只靠内容 digest。
+
 ---
 
 ## 维护约定

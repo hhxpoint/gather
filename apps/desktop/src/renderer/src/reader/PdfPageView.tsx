@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { AnnotationRecord, RectFraction } from '../../../shared/ipc';
 import { hexWithAlpha } from '../lib/rects';
+import { MirrorLayer, type MirrorPageInfo } from './MirrorLayer';
 
 export interface LinkTarget {
   url: string | null;
@@ -27,6 +28,8 @@ interface PdfPageViewProps {
   searchHits: RectFraction[];
   currentSearchHitIndex: number;
   pulseRects: RectFraction[];
+  /** When set, the page renders the bilingual mirror layer instead of the original text layer. */
+  mirror?: MirrorPageInfo | null;
   schedulerKey: string;
   priority: number;
   scheduler: SchedulerLike;
@@ -54,7 +57,7 @@ function fracStyle(r: RectFraction): CSSProperties {
 export function PdfPageView(props: PdfPageViewProps): ReactNode {
   const {
     doc, pageNumber, cssWidth, cssHeight, zoom, active, releaseBitmap, paperTheme,
-    annotations, searchHits, currentSearchHitIndex, pulseRects,
+    annotations, searchHits, currentSearchHitIndex, pulseRects, mirror,
     schedulerKey, priority, scheduler,
     onAnnotationClick, onLinkClick, areaMode, onAreaRect,
   } = props;
@@ -66,6 +69,8 @@ export function PdfPageView(props: PdfPageViewProps): ReactNode {
   const textLayerInstanceRef = useRef<{ cancel(): void } | null>(null);
   const areaStartRef = useRef<{ x: number; y: number } | null>(null);
   const [areaGhost, setAreaGhost] = useState<RectFraction | null>(null);
+  const mirrorActiveRef = useRef(Boolean(mirror));
+  mirrorActiveRef.current = Boolean(mirror);
 
   useEffect(() => {
     if (!active) {
@@ -79,11 +84,15 @@ export function PdfPageView(props: PdfPageViewProps): ReactNode {
       const page = await doc.getPage(pageNumber);
       if (flag.cancelled || disposed) return;
       const canvas = canvasRef.current;
-      const host = textLayerRef.current;
-      if (!canvas || !host) return;
+      if (!canvas) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const viewport = page.getViewport({ scale: zoom * dpr });
-      const cssViewport = page.getViewport({ scale: zoom });
+      /* Render at the size the page-box actually displays (the layout clamps the width to the pane).
+         Sizing by `zoom` alone made the canvas overflow the box in narrow panes and misaligned every
+         fraction-positioned overlay (text layer, annotations, mirror translations). */
+      const baseViewport = page.getViewport({ scale: 1 });
+      const scale = cssWidth / (baseViewport.width || cssWidth);
+      const viewport = page.getViewport({ scale: scale * dpr });
+      const cssViewport = page.getViewport({ scale });
       canvas.width = Math.max(1, Math.floor(viewport.width));
       canvas.height = Math.max(1, Math.floor(viewport.height));
       canvas.style.width = `${Math.floor(cssViewport.width)}px`;
@@ -105,18 +114,21 @@ export function PdfPageView(props: PdfPageViewProps): ReactNode {
       if (flag.cancelled || disposed) return;
       setRendered(true);
 
-      host.replaceChildren();
-      host.style.setProperty('--scale-factor', String(zoom));
-      host.style.setProperty('--total-scale-factor', String(zoom));
-      const { TextLayer } = await import('pdfjs-dist');
-      const tl = new TextLayer({
-        textContentSource: page.streamTextContent({ includeMarkedContent: true, disableNormalization: true }),
-        container: host,
-        viewport: cssViewport,
-      });
-      textLayerInstanceRef.current = tl;
-      await tl.render();
-      if (flag.cancelled || disposed) return;
+      const host = textLayerRef.current;
+      if (host && !mirrorActiveRef.current) {
+        host.replaceChildren();
+        host.style.setProperty('--scale-factor', String(scale));
+        host.style.setProperty('--total-scale-factor', String(scale));
+        const { TextLayer } = await import('pdfjs-dist');
+        const tl = new TextLayer({
+          textContentSource: page.streamTextContent({ includeMarkedContent: true, disableNormalization: true }),
+          container: host,
+          viewport: cssViewport,
+        });
+        textLayerInstanceRef.current = tl;
+        await tl.render();
+        if (flag.cancelled || disposed) return;
+      }
 
       try {
         const annots = await page.getAnnotations();
@@ -142,7 +154,7 @@ export function PdfPageView(props: PdfPageViewProps): ReactNode {
       disposed = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, zoom, schedulerKey]);
+  }, [active, zoom, schedulerKey, cssWidth]);
 
   useEffect(() => {
     if (!releaseBitmap || !rendered) return;
@@ -217,7 +229,11 @@ export function PdfPageView(props: PdfPageViewProps): ReactNode {
       style={{ width: cssWidth, height: cssHeight }}
     >
       <canvas ref={canvasRef} style={{ width: cssWidth, height: cssHeight }} />
-      <div className="textLayer" ref={textLayerRef} />
+      {mirror ? (
+        <MirrorLayer info={mirror} cssWidth={cssWidth} cssHeight={cssHeight} zoom={zoom} />
+      ) : (
+        <div className="textLayer" ref={textLayerRef} />
+      )}
       <div className="link-layer">
         {links.map((l, i) => (
           <span

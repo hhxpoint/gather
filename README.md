@@ -57,6 +57,8 @@ Gather 是一个本地优先的文献阅读与管理工作台：用 SQLite（WAL
 - **批注与结构解析**：高亮/下划线/删除线/便签/区域框选七色任选，跨页选区按页成组可整组撤销；行矩形防跨栏合并；纯 TS 几何解析重建双栏阅读顺序、章节、图表标题与参考文献。
 - **笔记能跳回原文句子**：CodeMirror 6 Markdown 笔记支持 `[[双链]]` 与 `gather.internal/paper/...` 深链；点「回跳原文」会翻到对应页并描出引用句的脉冲高亮框，深链只在应用内解析、绝不逃逸到外部浏览器。
 - **翻译与 AI 都讲边界**：划词/小节翻译支持术语表与保留原词；AI 面板未配 Key 时提供明确标注「非大模型生成」的本地规则速览，配置 BYOK（7 种预设）或本地 Ollama 后可流式问答，Key 经系统 `safeStorage` 加密。
+- **右栏对照翻译（v0.3.2 起）**：分屏后右栏一键开启，页面与图表一比一不动，只把标题、正文、图题按原位置换成中文；公式、表格、参考文献、页眉页脚与作者邮箱保持原样。可见页先译、空闲时把全文翻完进 SQLite 缓存，失败块保留原文并可一键重试，瞬时网络错误自动退避重试。
+- **参考文献「入库」真的把 PDF 带回来（v0.3.2 起）**：按 DOI / arXiv / 标题核对库里是否已有，检索元数据时用标题相似度 + 年份挑真正被引的那篇，再按「候选直链 → arXiv 镜像 → OpenAlex → Semantic Scholar」顺序找开放获取 PDF，逐源校验 `%PDF-` 文件头后落库；全部失败会逐源说明原因并保留为「无 PDF」条目，之后可在文库或阅读器里一键补下 / 关联本地文件。大文件按「连续 60 秒无数据」判停而不是掐总时长，带下载进度。
 - **多窗口像浏览器一样顺手**：`Ctrl+N`、再次双击 exe 都新开独立窗口共享同一文献库；关闭主窗口驻留托盘；标签可向右分屏双论文对照，同步滚动/缩放可独立开关。
 
 ![Gather 0.3.0 PDF 阅读器主界面：左侧智能目录、中央 Figure 1 区域批注与正文高亮、右侧按页分组的批注列表](docs/images/showcase/reader-hero.png)
@@ -159,12 +161,14 @@ AI 设置与 Key 保护：设置页内置 **DeepSeek、OpenAI、SiliconFlow、Mo
 | 项目 | 结果 | 证据 / 说明 |
 | --- | --- | --- |
 | TypeScript 类型检查 | **通过（0 错误）** | `npm run typecheck` 依次检查 `core`、`paper-core`、`editor`、`desktop`、`cli` 共 5 个 tsconfig |
-| 单元测试 | **25 个测试文件全部通过；221 通过 + 2 跳过（共 223 项）** | `npm test`（Vitest）；2 个跳过为 POSIX 只读目录测试在 Windows 上按预期跳过 |
+| 单元测试 | **27 个测试文件全部通过；252 通过 + 2 跳过（共 254 项）** | `npm test`（Vitest）；2 个跳过为 POSIX 只读目录测试在 Windows 上按预期跳过 |
 | GitHub Actions CI | **Ubuntu + Windows 双平台矩阵** | [`ci.yml`](https://github.com/hhxpoint/gather/actions/workflows/ci.yml)：Node 24，`npm ci` → `typecheck` → `test` → `build` → `cli doctor --json`（`ELECTRON_SKIP_BINARY_DOWNLOAD=1`），最新结果见 Actions 运行记录 |
 | 真实 PDF E2E 与截图验收 | **已通过** | Playwright `_electron` 驱动真实 `Attention Is All You Need.pdf` 与 BERT 等 12 篇 arXiv PDF：导入 → 阅读 → 选区气泡 → 批注落库 → 跨页查找 → 笔记写入 → 深链回跳描框，全程 `--gather-user-data` 隔离 |
 | 划词翻译（Edge 引擎） | **已实测联网跑通** | 返回真实中文译文，右栏显示 `引擎：edge`、缓存命中标记与 `attention mechanism→注意力机制` 术语命中（见 `reader-translate.png`） |
 | 参考文献查库（`all-fields`） | **已实测跑通** | 修复 SQL 参数计数后，`查库` 正确把库内已有论文标为 `已在库中`；`all-fields` 有独立 SQLite 集成测试 |
 | 页内查找 / 分屏 / 纸张主题 | **已实测跑通** | `multi-head attention` 8 处命中、双论文分屏缩放同步开关、暖黄/羊皮纸/夜间三档纸色均经真实窗口截图核对 |
+| 右栏对照翻译 | **已实测联网跑通** | Playwright 驱动真实 DDPM（25 页）+ CLIP（48 页）arXiv PDF：分屏 → 开启后右栏 123 块全部译出（105 块中文），图表/公式/参考文献原位不动，「6 Conclusion」译文块实测落在解析几何同一位置；同步滚动、关闭恢复原文层、暖黄/夜间底色、0 页面错误；详见 [VERIFICATION](docs/VERIFICATION.md) |
+| 参考文献「入库 → 下载 PDF」与「无 PDF」空状态 | **已实测联网跑通** | 元数据条目打开显示空状态且不再出现重载循环（2 秒 0 次 DOM 变更）；一键下载 arXiv 论文 2.2 MB 落库并自动加载；37.4 MB 的 LIBERO 真实全量下载落库（294 s）；从 DDPM 参考文献点「入库」真实检索 + 下载成功（+1 篇） |
 | `gather doctor --json` / `new` / `export` | **CLI 已验证** | `doctor` 进双平台 CI；`new`（`wx` 拒绝覆盖）与 `export`（仅 HTML）本地验证 |
 
 **明确未完成、或未做完整验证的边界**：
@@ -172,6 +176,7 @@ AI 设置与 Key 保护：设置页内置 **DeepSeek、OpenAI、SiliconFlow、Mo
 - **Release 与安装包**：GitHub Releases 当前公开版为 `v0.3.1`（Windows NSIS/便携版、Linux AppImage/deb），历史 `v0.1.0` 写作版保留备查。所有安装包均**未做代码签名**，Windows SmartScreen 会提示「未知发布者」；**没有自动更新**，也没有签名证书链与干净 VM 升级/回滚矩阵；Linux 包由 CI 构建上传，尚未在 Linux 桌面实机做 GUI 验收。
 - **AI 与联网长测**：AI 流式问答代码与预设已完成，但本轮未对真实付费模型端点做长时间多轮稳定性测试；元数据联网补全与 OA PDF 自动下载同理，受外部服务限流与网络状况影响。未配置 Key 时的本地规则速览是启发式抽取，不是大模型理解。
 - **解析深度**：`paper-core` 是几何启发式解析（双栏切分、字号/编号/前缀规则），未接入 GROBID / CERMINE 语义模型；公式、表格单元格与图片内容未结构化。
+- **对照翻译与入库下载的边界**：公式、参考文献、页眉页脚、作者与邮箱行不翻译，扫描版 PDF 无文本层时只提示不可用；免 Key 的 Edge 机器翻译在密集数学段落上偶有生硬表述，译文质量由所选引擎决定，配置 OpenAI 兼容引擎后的长文效果未做实测。开放获取下载只走公开来源（arXiv / OpenAlex / Semantic Scholar 指向的副本），需订阅的出版方页面不会绕过权限；「系统代理感知」下载分支只在系统设置了代理时启用，本机未在真实代理环境做长测。
 - **未走完的长时矩阵**：Windows 微软拼音 / 搜狗与 Linux Fcitx5 / IBus 的 IME 丢字/候选框长测、Linux 图形会话（X11/Wayland）实机验收、200% 缩放与屏幕阅读器矩阵、500 页以上 PDF 数小时内存曲线、密码 PDF 与急救 PDF 的完整 UI 走查、多窗口同时改同一字段的冲突 UI 走查。
 - **其他未实现项**：RAG 检索增强问答、AI 逐块 diff 改稿审阅、DOCX 导出、CLI 的 PDF 导出、全局 npm 安装包均未实现。
 
@@ -266,7 +271,7 @@ npx electron-builder --publish never -c.electronDist="<仓库绝对路径>/node_
 
 ```bash
 npm run typecheck     # 5 个 tsconfig 的 tsc --noEmit
-npm test              # vitest run（25 个文件，223 项测试）
+npm test              # vitest run（27 个文件，246 项测试）
 npm run build         # 依次构建 desktop、site、cli
 node packages/cli/dist/cli.js doctor --json
 

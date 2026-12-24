@@ -3,12 +3,12 @@ import {
 } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
-  ChevronLeft, ChevronRight, Columns2, FileWarning, Highlighter, Languages, List, MessageSquareText, Minus,
+  ChevronLeft, ChevronRight, Columns2, Download, FileWarning, FolderOpen, Highlighter, Languages, List, MessageSquareText, Minus,
   Plus, RefreshCw, RectangleHorizontal, Search, Sparkles, Wrench, ZoomIn,
 } from 'lucide-react';
-import type { PageInput, ParsedPaper, RawTextItem } from '@gather/paper-core';
+import { selectMirrorBlocks, type PageInput, type ParsedPaper, type RawTextItem } from '@gather/paper-core';
 import type {
-  AnnotationKind, AnnotationRecord, PaperLayout, PdfSourceInfo, RectFraction,
+  AnnotationKind, AnnotationRecord, PaperLayout, PaperRecord, PdfSourceInfo, RectFraction,
 } from '../../../shared/ipc';
 import type { ParsedStructureCache } from '../../../shared/ipc';
 import { parseGatherDeepLink } from '../../../shared/deep-link';
@@ -22,6 +22,7 @@ import { ensurePdfJs } from './pdfjs';
 import { parseBridge } from './parse-bridge';
 import { RenderScheduler } from './render-queue';
 import { PdfPageView, type LinkTarget } from './PdfPageView';
+import type { MirrorPageInfo } from './MirrorLayer';
 import { SelectionBubble, type SelectionDraft } from './SelectionBubble';
 import { ReaderLeftPanel } from './ReaderLeftPanel';
 import { ReaderRightPanel, type ReaderRightTab } from './ReaderRightPanel';
@@ -30,6 +31,17 @@ import type { SelectionHandoff } from './TranslatePanel';
 const PAD = 20;
 const GAP = 16;
 const SCROLL_SAVE_MS = 700;
+/* Mirror page batches: one page at a time per pane, hard cap so a stalled IPC can never wedge the queue. */
+const MIRROR_REQUEST_TIMEOUT_MS = 240_000;
+const MIRROR_CHUNK_BLOCKS = 100;
+const MIRROR_CHUNK_CHARS = 300_000;
+let mirrorPaneSeq = 0;
+
+interface MirrorRequestEntry {
+  requestId: string;
+  done: Promise<void>;
+  resolve: () => void;
+}
 
 export interface ReaderPaneHandle {
   getScrollRatio(): number;
@@ -44,6 +56,8 @@ interface ReaderPaneProps {
   registerFocus?: boolean;
   registerScope?: boolean;
   compactSide?: boolean;
+  /** Show the bilingual mirror (对照翻译) toggle in the toolbar. */
+  enableMirror?: boolean;
   paperTitle: string;
   onSyncScroll?(ratio: number): void;
   onSyncZoom?(zoom: number): void;
@@ -76,6 +90,10 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
   const [source, setSource] = useState<PdfSourceInfo | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  /* Set when the load failed because the entry has no PDF at all (metadata-only import). */
+  const [noPdfPaper, setNoPdfPaper] = useState<PaperRecord | null>(null);
+  const [pdfBusy, setPdfBusy] = useState<string | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   const [numPages, setNumPages] = useState(0);
   const [pageSizes, setPageSizes] = useState<Array<{ w: number; h: number }> | null>(null);
   const [structure, setStructure] = useState<ParsedStructureCache | null>(null);
@@ -106,6 +124,9 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
   const [findBusy, setFindBusy] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
   const [sideHandoff, setSideHandoff] = useState<SelectionHandoff | null>(null);
+  const [mirrorOn, setMirrorOn] = useState(() => localStorage.getItem('gather.mirrorTranslate') === '1');
+  const [mirrorPages, setMirrorPages] = useState<Map<number, MirrorPageInfo>>(new Map());
+  const mirrorActive = mirrorOn && props.enableMirror === true;
 
   const docRef = useRef<PDFDocumentProxy | null>(null);
   const loadingTaskRef = useRef<{ destroy(): Promise<void> } | null>(null);
@@ -120,7 +141,21 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
   const selectionRef = useRef<SelectionDraft | null>(null);
   const findSeqRef = useRef(0);
   const parseSeqRef = useRef(0);
+  const mirrorPagesRef = useRef<Map<number, MirrorPageInfo>>(new Map());
+  const mirrorRequestsRef = useRef<Map<number, MirrorRequestEntry>>(new Map());
+  const mirrorRequestPageRef = useRef<Map<string, number>>(new Map());
+  const mirrorSeqRef = useRef(0);
+  const mirrorParseRef = useRef<Promise<ParsedPaper | null> | null>(null);
+  const mirrorQueueRef = useRef<{ queued: Set<number>; force: Set<number>; running: boolean; blockedUntil: number }>({ queued: new Set(), force: new Set(), running: false, blockedUntil: 0 });
+  const mirrorTokenRef = useRef(++mirrorPaneSeq);
+  const mirrorActiveRef = useRef(false);
+  const mirrorMinRef = useRef(0);
+  const mirrorMaxRef = useRef(0);
+  const mirrorPumpRef = useRef<() => void>(() => undefined);
   selectionRef.current = selectionDraft;
+  mirrorActiveRef.current = mirrorActive;
+  mirrorMinRef.current = activePages.size > 0 ? Math.min(...activePages) : 0;
+  mirrorMaxRef.current = activePages.size > 0 ? Math.max(...activePages) : 0;
 
   const refreshAnnotations = useCallback(async () => {
     try {
@@ -133,6 +168,8 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
   const loadDocument = useCallback(async (isReload: boolean) => {
     setLoading(true);
     setLoadError(null);
+    setNoPdfPaper(null);
+    setPdfError(null);
     pageItemsRef.current.clear();
     parseSeqRef.current += 1;
     try {
@@ -187,33 +224,84 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
       }
       markReaderParsed(paperId, src.digest);
     } catch (err) {
-      if (!passwordCallbackRef.current) setLoadError(errorMessage(err));
+      if (!passwordCallbackRef.current) {
+        setLoadError(errorMessage(err));
+        /* Distinguish "no PDF attached" from a broken/missing file so the pane can offer a download. */
+        void window.gather.library.getPaper(paperId)
+          .then(p => { if (p && p.storage === 'none' && !p.digest) setNoPdfPaper(p); })
+          .catch(() => undefined);
+      }
     } finally {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paperId, markReaderParsed]);
 
+  const acquireOpenPdf = useCallback(async (): Promise<void> => {
+    setPdfBusy('正在搜索并下载开放获取 PDF…');
+    setPdfError(null);
+    const offProgress = window.gather.meta.onDownloadProgress(p => {
+      if (p.paperId !== paperId || p.loadedBytes < 200_000) return;
+      const mb = (n: number): string => (n / 1024 / 1024).toFixed(1);
+      setPdfBusy(p.totalBytes ? `下载中 ${mb(p.loadedBytes)} / ${mb(p.totalBytes)} MB` : `下载中 ${mb(p.loadedBytes)} MB`);
+    });
+    try {
+      const paper = await window.gather.meta.downloadPdf(paperId);
+      toast(`已下载并关联 PDF（${((paper.fileSize ?? 0) / 1024 / 1024).toFixed(1)} MB）`);
+      setNoPdfPaper(null);
+      setLoadError(null);
+      setReloadToken(t => t + 1);
+    } catch (err) {
+      setPdfError(errorMessage(err));
+    } finally {
+      offProgress();
+      setPdfBusy(null);
+    }
+  }, [paperId, toast]);
+
+  const attachLocalPdf = useCallback(async (): Promise<void> => {
+    setPdfBusy('请选择 PDF 文件…');
+    setPdfError(null);
+    try {
+      const res = await window.gather.meta.attachPdfDialog(paperId);
+      if (res.paper) {
+        setNoPdfPaper(null);
+        setLoadError(null);
+        setReloadToken(t => t + 1);
+      }
+    } catch (err) {
+      setPdfError(errorMessage(err));
+    } finally {
+      setPdfBusy(null);
+    }
+  }, [paperId]);
+
+  const collectPageInputs = useCallback(async (doc: PDFDocumentProxy, shouldContinue?: () => boolean): Promise<PageInput[]> => {
+    const pages: PageInput[] = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      if (shouldContinue && !shouldContinue()) return pages;
+      const p = await doc.getPage(i);
+      const vp = p.getViewport({ scale: 1 });
+      const tc = await p.getTextContent();
+      const items: RawTextItem[] = [];
+      for (const raw of tc.items) {
+        if (!('str' in raw)) continue;
+        items.push({ str: raw.str, transform: Array.from(raw.transform), width: raw.width, height: raw.height, fontName: raw.fontName, hasEOL: raw.hasEOL });
+      }
+      const input: PageInput = { index: i - 1, width: vp.width, height: vp.height, items };
+      pageItemsRef.current.set(i - 1, input);
+      pages.push(input);
+      p.cleanup();
+    }
+    return pages;
+  }, []);
+
   const backgroundParse = useCallback(async (src: PdfSourceInfo, doc: PDFDocumentProxy): Promise<void> => {
     const seq = ++parseSeqRef.current;
     try {
       const { PARSER_REVISION: REV } = await import('@gather/paper-core');
-      const pages: PageInput[] = [];
-      for (let i = 1; i <= doc.numPages; i++) {
-        if (seq !== parseSeqRef.current) return;
-        const p = await doc.getPage(i);
-        const vp = p.getViewport({ scale: 1 });
-        const tc = await p.getTextContent();
-        const items: RawTextItem[] = [];
-        for (const raw of tc.items) {
-          if (!('str' in raw)) continue;
-          items.push({ str: raw.str, transform: Array.from(raw.transform), width: raw.width, height: raw.height, fontName: raw.fontName, hasEOL: raw.hasEOL });
-        }
-        const input: PageInput = { index: i - 1, width: vp.width, height: vp.height, items };
-        pageItemsRef.current.set(i - 1, input);
-        pages.push(input);
-        p.cleanup();
-      }
+      const pages = await collectPageInputs(doc, () => seq === parseSeqRef.current);
+      if (seq !== parseSeqRef.current || pages.length !== doc.numPages) return;
       const parsed = await parseBridge.parse(pages);
       if (seq !== parseSeqRef.current) return;
       fullParsedRef.current = parsed;
@@ -240,7 +328,258 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
         metadata: { abstract: parsed.abstract ?? undefined, keywords: parsed.keywords },
       }).catch(() => undefined);
     } catch { /* best effort */ }
-  }, [paperId]);
+  }, [paperId, collectPageInputs]);
+
+  /* ================= bilingual mirror (对照翻译) ================= */
+
+  const setMirrorPage = useCallback((pageIndex: number, info: MirrorPageInfo): void => {
+    mirrorPagesRef.current.set(pageIndex, info);
+    setMirrorPages(new Map(mirrorPagesRef.current));
+  }, []);
+
+  const patchMirrorPage = useCallback((pageIndex: number, patch: (prev: MirrorPageInfo) => MirrorPageInfo): void => {
+    const prev = mirrorPagesRef.current.get(pageIndex);
+    if (!prev) return;
+    mirrorPagesRef.current.set(pageIndex, patch(prev));
+    setMirrorPages(new Map(mirrorPagesRef.current));
+  }, []);
+
+  /** Forget one page request. Its untranslated blocks become eligible again (pending cleared, failures reset). */
+  const releaseMirrorRequest = useCallback((pageIndex: number, entry: MirrorRequestEntry, abort: boolean): void => {
+    mirrorRequestsRef.current.delete(pageIndex);
+    mirrorRequestPageRef.current.delete(entry.requestId);
+    entry.resolve();
+    if (abort) void window.gather.translate.cancelBlocks(entry.requestId).catch(() => undefined);
+    patchMirrorPage(pageIndex, prev => (prev.pending.size === 0 && prev.failed === 0 ? prev : { ...prev, pending: new Set<string>(), failed: 0 }));
+  }, [patchMirrorPage]);
+
+  /** Mark every still-pending block of a request as failed (used when the IPC call itself is rejected). */
+  const failMirrorRequest = useCallback((pageIndex: number, entry: MirrorRequestEntry, message: string): void => {
+    mirrorRequestsRef.current.delete(pageIndex);
+    mirrorRequestPageRef.current.delete(entry.requestId);
+    entry.resolve();
+    patchMirrorPage(pageIndex, prev => ({ ...prev, pending: new Set<string>(), failed: Math.max(0, prev.total - prev.texts.size), lastError: message }));
+  }, [patchMirrorPage]);
+
+  const clearMirror = useCallback((): void => {
+    for (const [pi, entry] of Array.from(mirrorRequestsRef.current)) releaseMirrorRequest(pi, entry, true);
+    mirrorQueueRef.current.queued.clear();
+    mirrorQueueRef.current.force.clear();
+    mirrorPagesRef.current.clear();
+    setMirrorPages(new Map());
+  }, [releaseMirrorRequest]);
+
+  const ensureMirrorParsed = useCallback((): Promise<ParsedPaper | null> => {
+    if (fullParsedRef.current) return Promise.resolve(fullParsedRef.current);
+    if (mirrorParseRef.current) return mirrorParseRef.current;
+    const doc = docRef.current;
+    if (!doc) return Promise.resolve(null);
+    const task = (async (): Promise<ParsedPaper | null> => {
+      try {
+        const pages = await collectPageInputs(doc);
+        if (docRef.current !== doc) return null;
+        const parsed = await parseBridge.parse(pages);
+        fullParsedRef.current = parsed;
+        return parsed;
+      } catch {
+        return null;
+      } finally {
+        mirrorParseRef.current = null;
+      }
+    })();
+    mirrorParseRef.current = task;
+    return task;
+  }, [collectPageInputs]);
+
+  const toggleMirror = useCallback((): void => {
+    const next = !mirrorActiveRef.current;
+    localStorage.setItem('gather.mirrorTranslate', next ? '1' : '0');
+    if (!next) clearMirror();
+    setMirrorOn(next);
+  }, [clearMirror]);
+
+  useEffect(() => {
+    clearMirror();
+    mirrorParseRef.current = null;
+  }, [paperId, reloadToken, clearMirror]);
+
+  /* Progressive per-block results for the mirror pages of this pane. */
+  useEffect(() => {
+    if (!mirrorActive) return;
+    const offDelta = window.gather.translate.onBlockDelta(delta => {
+      const pi = mirrorRequestPageRef.current.get(delta.requestId);
+      if (pi === undefined) return;
+      const entry = mirrorRequestsRef.current.get(pi);
+      let settled = false;
+      patchMirrorPage(pi, prev => {
+        const texts = new Map(prev.texts);
+        const pending = new Set(prev.pending);
+        let failed = prev.failed;
+        let lastError = prev.lastError;
+        if (typeof delta.text === 'string' && delta.text) {
+          texts.set(delta.key, delta.text);
+          pending.delete(delta.key);
+        } else if (pending.delete(delta.key)) {
+          failed += 1;
+          lastError = delta.error || '翻译失败';
+        }
+        settled = pending.size === 0;
+        return { ...prev, texts, pending, failed, lastError };
+      });
+      if (settled) entry?.resolve();
+    });
+    const offDone = window.gather.translate.onBlockDone(done => {
+      const pi = mirrorRequestPageRef.current.get(done.requestId);
+      if (pi === undefined) return;
+      const entry = mirrorRequestsRef.current.get(pi);
+      if (!entry || entry.requestId !== done.requestId) return;
+      mirrorRequestsRef.current.delete(pi);
+      mirrorRequestPageRef.current.delete(done.requestId);
+      // Leftovers only exist when the request was aborted in main; they stay retryable, not "failed".
+      patchMirrorPage(pi, prev => (prev.pending.size === 0 ? prev : { ...prev, pending: new Set<string>() }));
+      entry.resolve();
+      mirrorPumpRef.current();
+    });
+    return () => {
+      offDelta();
+      offDone();
+      for (const [pi, entry] of Array.from(mirrorRequestsRef.current)) releaseMirrorRequest(pi, entry, true);
+      mirrorQueueRef.current.queued.clear();
+      mirrorQueueRef.current.force.clear();
+    };
+  }, [mirrorActive, patchMirrorPage, releaseMirrorRequest]);
+
+  /**
+   * Serial page pump: one page batch in flight per pane, visible page first,
+   * so the translation engine never sees a burst of parallel requests.
+   */
+  const requestMirrorPages = useCallback((): void => {
+    const state = mirrorQueueRef.current;
+    if (state.running || Date.now() < state.blockedUntil) return;
+    state.running = true;
+    void (async () => {
+      try {
+        while (mirrorActiveRef.current) {
+          if (state.queued.size === 0) {
+            /* Idle: keep translating the rest of the paper (forward from the view, then backward) so a
+               scroll later finds everything cached. Only untouched, failure-free pages qualify. */
+            const order: number[] = [];
+            for (let pi = mirrorMaxRef.current + 3; pi < numPages; pi += 1) order.push(pi);
+            for (let pi = Math.min(numPages - 1, mirrorMinRef.current - 4); pi >= 0; pi -= 1) order.push(pi);
+            const nextPi = order.find(pi => {
+              if (mirrorRequestsRef.current.has(pi) || state.queued.has(pi)) return false;
+              const info = mirrorPagesRef.current.get(pi);
+              return !info || (info.total > 0 && info.texts.size < info.total && info.failed === 0);
+            });
+            if (nextPi === undefined) break;
+            state.queued.add(nextPi);
+          }
+          const center = mirrorMinRef.current;
+          const pi = Array.from(state.queued).sort((a, b) => Math.abs(a - center) - Math.abs(b - center) || a - b)[0];
+          state.queued.delete(pi);
+          state.force.delete(pi);
+          if (mirrorRequestsRef.current.has(pi)) continue;
+          const prev = mirrorPagesRef.current.get(pi);
+          if (prev && prev.total > 0 && prev.texts.size >= prev.total) continue;
+          const parsed = await ensureMirrorParsed();
+          if (!parsed) { state.blockedUntil = Date.now() + 3000; break; }
+          if (!mirrorActiveRef.current) break;
+          const page = parsed.pages[pi];
+          if (!page) continue;
+          const blocks = selectMirrorBlocks(page.blocks);
+          const scanned = page.lines.length === 0;
+          const pageWidth = page.width || pageSizes?.[pi]?.w || 612;
+          const pageHeight = page.height || pageSizes?.[pi]?.h || 792;
+          const texts = prev?.texts ?? new Map<string, string>();
+          const remaining = blocks.filter(b => !texts.has(b.key));
+          if (blocks.length === 0 || remaining.length === 0) {
+            setMirrorPage(pi, { blocks, pageWidth, pageHeight, texts, pending: new Set(), failed: 0, total: blocks.length, scanned });
+            continue;
+          }
+          /* Chunk to stay inside the IPC limits; chunks run one after another for this page. */
+          let start = 0;
+          while (start < remaining.length && mirrorActiveRef.current) {
+            let end = start;
+            let chars = 0;
+            while (end < remaining.length && end - start < MIRROR_CHUNK_BLOCKS && (chars === 0 || chars + remaining[end].text.length <= MIRROR_CHUNK_CHARS)) {
+              chars += remaining[end].text.length;
+              end += 1;
+            }
+            const chunk = remaining.slice(start, end);
+            start = end;
+            let resolveDone: () => void = () => undefined;
+            const done = new Promise<void>(resolve => { resolveDone = resolve; });
+            const entry: MirrorRequestEntry = { requestId: `mir:t${mirrorTokenRef.current}:p${pi}:${++mirrorSeqRef.current}`, done, resolve: resolveDone };
+            mirrorRequestsRef.current.set(pi, entry);
+            mirrorRequestPageRef.current.set(entry.requestId, pi);
+            setMirrorPage(pi, {
+              blocks, pageWidth, pageHeight, texts,
+              pending: new Set(chunk.map(b => b.key)),
+              failed: 0,
+              total: blocks.length,
+              scanned,
+              lastError: prev?.lastError,
+            });
+            try {
+              await window.gather.translate.translateBlocks({ requestId: entry.requestId, blocks: chunk.map(b => ({ key: b.key, text: b.text })) });
+            } catch (err) {
+              if (mirrorRequestsRef.current.get(pi) === entry) failMirrorRequest(pi, entry, err instanceof Error ? err.message : String(err));
+              break;
+            }
+            const timedOut = await Promise.race([entry.done.then(() => false), new Promise<boolean>(r => setTimeout(() => r(true), MIRROR_REQUEST_TIMEOUT_MS))]);
+            if (timedOut && mirrorRequestsRef.current.get(pi) === entry) failMirrorRequest(pi, entry, '翻译请求超时，请重试');
+            /* Circuit breaker: a page with zero successes means the service itself is down or out of quota.
+               Stop hammering the following pages; 重试 or the next scroll resumes. */
+            const info = mirrorPagesRef.current.get(pi);
+            if (timedOut || (info && info.texts.size === 0 && info.failed > 0)) {
+              state.blockedUntil = Date.now() + 15000;
+              break;
+            }
+            if (timedOut) void window.gather.translate.cancelBlocks(entry.requestId).catch(() => undefined);
+          }
+        }
+      } finally {
+        state.running = false;
+        if (mirrorActiveRef.current && state.queued.size > 0) mirrorPumpRef.current();
+      }
+    })();
+  }, [ensureMirrorParsed, setMirrorPage, releaseMirrorRequest, failMirrorRequest, pageSizes, numPages]);
+  mirrorPumpRef.current = requestMirrorPages;
+
+  /* Queue visible pages (+2 prefetch); drop and abort pages scrolled far away. */
+  useEffect(() => {
+    if (!mirrorActive || !active || pageSizes === null || numPages === 0 || activePages.size === 0) return;
+    const min = Math.min(...activePages);
+    const max = Math.max(...activePages);
+    const state = mirrorQueueRef.current;
+    const keep = (pi: number): boolean => pi >= min - 3 && pi <= max + 5;
+    for (const pi of Array.from(state.queued)) if (!keep(pi)) state.queued.delete(pi);
+    for (const [pi, entry] of Array.from(mirrorRequestsRef.current)) {
+      if (!keep(pi)) releaseMirrorRequest(pi, entry, true);
+    }
+    for (let pi = Math.max(0, min - 1); pi <= Math.min(max + 2, numPages - 1); pi += 1) {
+      if (mirrorRequestsRef.current.has(pi)) continue;
+      const prev = mirrorPagesRef.current.get(pi);
+      if (prev) {
+        if (prev.pending.size > 0) continue;
+        if (prev.total === 0 || prev.texts.size >= prev.total) continue;
+        /* Pages with real engine failures wait for the explicit 重试 button; no automatic loop. */
+        if (prev.failed > 0 && !state.force.has(pi)) continue;
+      }
+      state.queued.add(pi);
+    }
+    mirrorPumpRef.current();
+  }, [mirrorActive, activePages, active, pageSizes, numPages, releaseMirrorRequest]);
+
+  const retryMirrorFailed = useCallback((): void => {
+    const state = mirrorQueueRef.current;
+    for (const [pi, info] of mirrorPagesRef.current) {
+      if (info.pending.size > 0 || info.blocks.length === 0 || info.texts.size >= info.total) continue;
+      state.force.add(pi);
+      state.queued.add(pi);
+    }
+    mirrorPumpRef.current();
+  }, []);
 
   useEffect(() => {
     void loadDocument(false);
@@ -279,7 +618,9 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
         clearTimeout(hiddenTimerRef.current);
         hiddenTimerRef.current = null;
       }
-      if (!docRef.current && !loading && pageSizes === null && numPages === 0) void loadDocument(true);
+      /* Only re-load a document that was loaded before and then released; a failed load must
+         not re-trigger itself (that looped ~250 renders/s on entries without a PDF). */
+      if (!docRef.current && !loading && !loadError && source !== null && pageSizes === null && numPages === 0) void loadDocument(true);
       return;
     }
     hiddenTimerRef.current = setTimeout(() => {
@@ -296,7 +637,7 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
         hiddenTimerRef.current = null;
       }
     };
-  }, [active, loadDocument, loading, pageSizes, numPages]);
+  }, [active, loadDocument, loading, loadError, source, pageSizes, numPages]);
 
   /* ================= layout ================= */
 
@@ -442,20 +783,33 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
     setZoom((Math.max(320, containerWidth - PAD * 2 - 24)) / target.w);
   }, [containerWidth, pageSizes, pageIndex]);
 
+  /* The .pdf-scroll element is normally the scroller; fall back to the nearest scrollable ancestor. */
+  const scrollContainer = useCallback((): HTMLElement | null => {
+    const el = scrollRef.current;
+    if (!el) return null;
+    if (el.scrollHeight > el.clientHeight + 1) return el;
+    let p: HTMLElement | null = el.parentElement;
+    while (p) {
+      if (p.scrollHeight > p.clientHeight + 1) return p;
+      p = p.parentElement;
+    }
+    return el;
+  }, []);
+
   useImperativeHandle(ref, () => ({
     getScrollRatio: () => {
-      const el = scrollRef.current;
+      const el = scrollContainer();
       if (!el) return 0;
       return el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight);
     },
     applyScrollRatio: ratio => {
-      const el = scrollRef.current;
+      const el = scrollContainer();
       if (!el) return;
       el.scrollTop = ratio * Math.max(0, el.scrollHeight - el.clientHeight);
     },
     getZoom: () => zoom,
     applyZoom: z => setZoom(z),
-  }), [setZoom, zoom]);
+  }), [scrollContainer, setZoom, zoom]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -878,6 +1232,45 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
     );
   }
 
+  if (loadError && noPdfPaper) {
+    const idLabel = noPdfPaper.arxivId
+      ? `arXiv:${noPdfPaper.arxivId}`
+      : noPdfPaper.doi
+        ? `DOI ${noPdfPaper.doi}`
+        : noPdfPaper.year
+          ? String(noPdfPaper.year)
+          : '仅元数据';
+    const externalUrl = noPdfPaper.arxivId
+      ? `https://arxiv.org/abs/${noPdfPaper.arxivId}`
+      : noPdfPaper.doi
+        ? `https://doi.org/${noPdfPaper.doi}`
+        : safeExternalUrl(noPdfPaper.url);
+    return (
+      <div className="reader-pane">
+        <EmptyState big="这篇文献还没有 PDF">
+          <span style={{ maxWidth: 520, textAlign: 'center' }}>
+            文库里只有它的元数据（{idLabel}），通常是通过参考文献「入库」或 DOI/arXiv 检索加入的。可以自动下载开放获取版本，或关联一个本地 PDF。
+          </span>
+          {pdfError ? <span style={{ color: 'var(--danger, #b4553f)', maxWidth: 560, textAlign: 'center' }}>{pdfError}</span> : null}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <button className="btn" disabled={pdfBusy !== null} onClick={() => void acquireOpenPdf()}>
+              <Download size={15} strokeWidth={1.5} /> {pdfBusy ?? '下载开放获取 PDF'}
+            </button>
+            <button className="btn ghost" disabled={pdfBusy !== null} onClick={() => void attachLocalPdf()}>
+              <FolderOpen size={15} strokeWidth={1.5} /> 关联本地 PDF…
+            </button>
+            {externalUrl ? (
+              <button className="btn ghost" onClick={() => void window.gather.shell.openExternal(externalUrl)}>
+                打开出版方页面
+              </button>
+            ) : null}
+          </div>
+          <span className="hint-text" style={{ maxWidth: 560, textAlign: 'center' }}>{noPdfPaper.title}</span>
+        </EmptyState>
+      </div>
+    );
+  }
+
   if (loadError) {
     return (
       <div className="reader-pane">
@@ -895,6 +1288,22 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
   const activeMin = activePages.size > 0 ? Math.min(...activePages) : -10;
   const activeMax = activePages.size > 0 ? Math.max(...activePages) : -10;
   const currentBox = layoutBoxes[Math.min(pageIndex, Math.max(0, layoutBoxes.length - 1))];
+
+  const mirrorStatus = (() => {
+    let total = 0;
+    let done = 0;
+    let failed = 0;
+    let pending = 0;
+    let lastError = '';
+    for (const info of mirrorPages.values()) {
+      total += info.total;
+      done += info.texts.size;
+      failed += info.failed;
+      pending += info.pending.size;
+      if (!lastError && info.failed > 0 && info.lastError) lastError = info.lastError;
+    }
+    return { total, done, failed, pending, lastError };
+  })();
 
   return (
     <div className="reader-pane" data-layout={layout}>
@@ -943,6 +1352,38 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
           <option value="parchment">羊皮纸</option>
           <option value="night">夜间</option>
         </select>
+        {props.enableMirror ? (
+          <>
+            <button
+              className={`icon-btn${mirrorActive ? ' active' : ''}`}
+              title="对照翻译：本栏每页按原位显示中文译文，图表与公式保持原样"
+              aria-pressed={mirrorActive}
+              onClick={toggleMirror}
+            >
+              <Languages size={16} strokeWidth={1.5} />
+            </button>
+            {mirrorActive && mirrorStatus.total > 0 ? (
+              <span
+                className="page-total"
+                data-mirror-status={`${mirrorStatus.done}/${mirrorStatus.total}`}
+                title={[
+                  `已翻译 ${mirrorStatus.done}/${mirrorStatus.total} 块`,
+                  mirrorStatus.pending > 0 ? `翻译中 ${mirrorStatus.pending} 块` : '',
+                  mirrorStatus.failed > 0 ? `失败 ${mirrorStatus.failed} 块` : '',
+                  mirrorStatus.lastError,
+                ].filter(Boolean).join('；')}
+              >
+                译 {mirrorStatus.done}/{mirrorStatus.total}
+                {mirrorStatus.pending > 0 && mirrorStatus.failed === 0 ? <Spinner /> : null}
+                {mirrorStatus.failed > 0 ? (
+                  <button className="link" style={{ marginLeft: 6 }} onClick={retryMirrorFailed}>
+                    重试 {mirrorStatus.failed}
+                  </button>
+                ) : null}
+              </span>
+            ) : null}
+          </>
+        ) : null}
         {source?.repaired ? (
           <span className="page-total" title={`结构急救已修复 ${source.recoveredObjects} 个对象，原文件未被修改`}>
             <Wrench size={13} strokeWidth={1.5} /> 已急救
@@ -1053,7 +1494,8 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
                           : -1;
                       })()}
                       pulseRects={pulse?.pageIndex === box.pageIndex ? pulse.rects : []}
-                      schedulerKey={`${paperId}:${box.pageIndex}:${zoom}`}
+                      mirror={mirrorActive ? mirrorPages.get(box.pageIndex) ?? null : null}
+                      schedulerKey={`${paperId}:${box.pageIndex}:${zoom}:${mirrorActive ? 'm' : 'o'}`}
                       priority={currentBox ? Math.abs(box.top - currentBox.top) : 0}
                       scheduler={schedulerRef.current}
                       onAnnotationClick={onAnnotationClick}

@@ -950,6 +950,14 @@ mark {
 .reader-pane.side {
   flex: 0 0 46%;
   min-width: 340px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* The inner pane must stay inside the wrapper so its .pdf-scroll is the scroller (scroll sync relies on it). */
+.reader-pane.side > .reader-pane {
+  flex: 1;
+  min-height: 0;
 }
 
 .reader-toolbar {
@@ -1139,6 +1147,42 @@ mark {
 .page-box[data-paper-theme="parchment"] canvas { filter: brightness(0.78) sepia(0.6); }
 .page-box[data-paper-theme="night"] { background: #1b1a18; }
 .page-box[data-paper-theme="night"] canvas { filter: invert(0.9) hue-rotate(180deg) brightness(0.92) contrast(0.96); }
+
+/* ================= bilingual mirror (对照翻译) ================= */
+.mirror-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.mirror-layer .mirror-block {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: auto;
+  background: #ffffff;
+  color: #1f1e1c;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  padding: 0 3px;
+  border-radius: 0;
+  font-family: var(--font-serif);
+}
+.mirror-layer .mirror-block.justify { text-align: justify; }
+/* Cover colours follow the paper theme only (the canvas is tinted by the theme filter, not by the UI theme). */
+.page-box[data-paper-theme="sepia"] .mirror-layer .mirror-block { background: #f7ecd5; color: #3d3524; }
+.page-box[data-paper-theme="parchment"] .mirror-layer .mirror-block { background: #f0e0c0; color: #463a24; }
+.page-box[data-paper-theme="night"] .mirror-layer .mirror-block { background: #1b1a18; color: #ddd8cf; }
+.mirror-note {
+  position: absolute;
+  left: 50%;
+  top: 18px;
+  transform: translateX(-50%);
+  z-index: 2;
+  pointer-events: none;
+  max-width: 82%;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-3);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  border-radius: 4px;
+}
 
 .textLayer {
   position: absolute;

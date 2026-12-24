@@ -10,7 +10,8 @@ export type ServiceErrorCode =
   | 'PARSE_ERROR'
   | 'RATE_LIMITED'
   | 'NOT_CONFIGURED'
-  | 'INVALID_INPUT';
+  | 'INVALID_INPUT'
+  | 'NO_PDF';
 
 export class ServiceError extends Error {
   readonly code: ServiceErrorCode;

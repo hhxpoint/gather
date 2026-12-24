@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { ServiceError } from './errors';
+import { ServiceError, toServiceError } from './errors';
 import { safeFetchBytes, type FetchLike, type LookupFn } from './ssrf';
 import { openaiChatCompletion } from './llm';
 
@@ -263,9 +263,11 @@ export async function translateEdgeBatch(
   opts: Pick<TranslateOptions, 'fetchFn' | 'lookupFn' | 'timeoutMs' | 'signal'> = {},
 ): Promise<string[]> {
   const out: string[] = [];
+  /* The endpoint rejects from=auto with HTTP 400; an empty `from` asks the service to detect the language. */
+  const from = sourceLang === 'auto' ? '' : sourceLang;
   for (let i = 0; i < segments.length; i += 20) {
     const batch = segments.slice(i, i + 20);
-    const url = `https://edge.microsoft.com/translate/translatetext?from=${encodeURIComponent(sourceLang)}&to=${encodeURIComponent(targetLang)}&api-version=3.0`;
+    const url = `https://edge.microsoft.com/translate/translatetext?from=${encodeURIComponent(from)}&to=${encodeURIComponent(targetLang)}&api-version=3.0`;
     const res = await safeFetchBytes(url, {
       method: 'POST',
       headers: EDGE_HEADERS,
@@ -431,4 +433,125 @@ export async function translateText(text: string, opts: TranslateOptions = {}): 
   }
 
   return { translatedText: result.text, engine: result.engine, terms: result.terms, fromCache: false, missingTerms: result.missingTerms };
+}
+
+export interface TranslateBlockItem {
+  /** Stable caller-side id (e.g. `b12`) echoed back in results and events. */
+  key: string;
+  text: string;
+}
+
+export interface TranslateBlockOutcome {
+  key: string;
+  text: string;
+  engine: string;
+  fromCache: boolean;
+  skipped?: boolean;
+}
+
+export interface TranslateBlocksOptions extends TranslateOptions {
+  /** Parallel blocks; each block still goes through the engine's own segment batching. 1..4, default 2. */
+  concurrency?: number;
+  /** Extra attempts per block after a transient failure (timeout, offline, HTTP 429/5xx). Default 2. */
+  maxRetries?: number;
+  /** Base delay for the exponential retry backoff. Default 600 ms. */
+  retryDelayMs?: number;
+  onBlockResult?: (outcome: TranslateBlockOutcome) => void;
+  onBlockError?: (key: string, message: string) => void;
+}
+
+export interface TranslateBlocksReport {
+  results: TranslateBlockOutcome[];
+  failed: Array<{ key: string; message: string }>;
+}
+
+const NON_RETRYABLE_MESSAGE = /AVAILABLE FREE TRANSLATIONS|QUOTA|NOT_CONFIGURED|INVALID_INPUT|SSRF|请先在设置中/;
+
+/** Transient failures worth another attempt: timeouts, offline sockets, HTTP 429/5xx. */
+export function isRetryableTranslateError(err: unknown): boolean {
+  const e = toServiceError(err);
+  if (NON_RETRYABLE_MESSAGE.test(e.message)) return false;
+  if (e.code === 'TIMEOUT' || e.code === 'NETWORK' || e.code === 'RATE_LIMITED') return true;
+  return e.code === 'HTTP_ERROR' && typeof e.status === 'number' && e.status >= 500;
+}
+
+function waitRetryDelay(ms: number, signal?: AbortSignal): Promise<boolean> {
+  return new Promise(resolve => {
+    if (signal?.aborted) {
+      resolve(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve(true);
+    }, ms);
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/**
+ * Translate many blocks (e.g. one PDF page's text blocks for the mirror
+ * reading mode) with bounded parallelism. One failing block never affects
+ * the others; transient failures are retried with exponential backoff and
+ * results stream out through the callbacks as they finish.
+ */
+export async function translateBlocksBatch(
+  items: TranslateBlockItem[],
+  opts: TranslateBlocksOptions = {},
+): Promise<TranslateBlocksReport> {
+  const concurrency = Math.max(1, Math.min(4, Math.floor(opts.concurrency ?? 2)));
+  const maxRetries = Math.max(0, Math.min(5, Math.floor(opts.maxRetries ?? 2)));
+  const retryDelayMs = Math.max(0, opts.retryDelayMs ?? 600);
+  const seenKeys = new Set<string>();
+  const queue = items.filter(item => {
+    if (seenKeys.has(item.key) || !item.text?.trim()) return false;
+    seenKeys.add(item.key);
+    return true;
+  });
+  const results: TranslateBlockOutcome[] = [];
+  const failed: Array<{ key: string; message: string }> = [];
+  let next = 0;
+
+  const translateWithRetry = async (item: TranslateBlockItem): Promise<void> => {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        const r = await translateText(item.text, opts);
+        const outcome: TranslateBlockOutcome = {
+          key: item.key,
+          text: r.translatedText,
+          engine: r.engine,
+          fromCache: r.fromCache,
+          skipped: r.skipped,
+        };
+        results.push(outcome);
+        opts.onBlockResult?.(outcome);
+        return;
+      } catch (err) {
+        if (opts.signal?.aborted) return;
+        const message = err instanceof Error ? err.message : String(err);
+        if (attempt >= maxRetries || !isRetryableTranslateError(err)) {
+          failed.push({ key: item.key, message });
+          opts.onBlockError?.(item.key, message);
+          return;
+        }
+        const backoff = retryDelayMs * Math.pow(2, attempt) * (0.7 + Math.random() * 0.6);
+        if (!(await waitRetryDelay(backoff, opts.signal))) return;
+      }
+    }
+  };
+
+  const worker = async (): Promise<void> => {
+    while (next < queue.length) {
+      if (opts.signal?.aborted) return;
+      const item = queue[next++];
+      await translateWithRetry(item);
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, Math.max(queue.length, 1)) }, worker));
+  return { results, failed };
 }

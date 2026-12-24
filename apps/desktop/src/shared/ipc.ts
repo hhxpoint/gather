@@ -216,6 +216,37 @@ export interface TranslateSettings {
   customModel: string;
 }
 
+/** One text block of a PDF page for the bilingual mirror mode (对照翻译). */
+export interface TranslateBlockRequestItem {
+  /** Stable block id within the page (e.g. `b12`). */
+  key: string;
+  text: string;
+}
+
+/** Progressive per-block translation event pushed to the requesting window. */
+export interface TranslateBlockDelta {
+  requestId: string;
+  key: string;
+  text?: string;
+  engine?: string;
+  error?: string;
+}
+
+/** Progress of an open-access PDF download attached to an existing entry. */
+export interface MetaDownloadProgress {
+  paperId: string;
+  loadedBytes: number;
+  totalBytes: number | null;
+}
+
+/** Final event of a translateBlocks request. */
+export interface TranslateBlockDone {
+  requestId: string;
+  ok: number;
+  failed: number;
+  aborted?: boolean;
+}
+
 export interface LlmSettingsPublic {
   profileId: string;
   baseUrl: string;
@@ -398,11 +429,19 @@ export interface GatherApi {
     lookup(query: string, opts?: { type?: 'auto' | 'doi' | 'arxiv' | 'title' }): Promise<MetadataLookupResult>;
     lookupForPaper(paperId: string): Promise<MetadataLookupResult>;
     applyCandidate(paperId: string, candidate: MetadataCandidate, opts?: { downloadPdf?: boolean; expectedVersion?: number }): Promise<PaperRecord>;
+    /** Download the open-access PDF (direct link when `url` is given, otherwise discovered from DOI/arXiv/title) and attach it. */
     downloadPdf(paperId: string, url?: string): Promise<PaperRecord>;
+    /** Pick a local PDF file with the OS dialog and attach it to an existing entry. */
+    attachPdfDialog(paperId: string): Promise<{ paper: PaperRecord | null; canceled: boolean }>;
+    onDownloadProgress(cb: (progress: MetaDownloadProgress) => void): () => void;
   };
   translate: {
     translate(input: { requestId?: string; text: string; engine?: TranslateEngine; targetLang?: string; sourceLang?: string; skipTargetLanguage?: boolean }): Promise<TranslateResult>;
     cancel(requestId: string): Promise<boolean>;
+    translateBlocks(input: { requestId: string; blocks: TranslateBlockRequestItem[]; engine?: TranslateEngine; targetLang?: string }): Promise<{ accepted: number }>;
+    cancelBlocks(requestId: string): Promise<boolean>;
+    onBlockDelta(cb: (delta: TranslateBlockDelta) => void): () => void;
+    onBlockDone(cb: (done: TranslateBlockDone) => void): () => void;
   };
   ai: {
     getConfig(): Promise<AiConfigInfo>;
@@ -522,9 +561,15 @@ export const IPC_CHANNELS = {
   metaLookupForPaper: 'meta:lookupForPaper',
   metaApplyCandidate: 'meta:applyCandidate',
   metaDownloadPdf: 'meta:downloadPdf',
+  metaAttachPdfDialog: 'meta:attachPdfDialog',
+  metaDownloadProgress: 'meta:downloadProgress',
 
   trTranslate: 'tr:translate',
   trCancel: 'tr:cancel',
+  trBlocks: 'tr:blocks',
+  trBlocksCancel: 'tr:blocks-cancel',
+  trBlocksDelta: 'tr:blocks-delta',
+  trBlocksDone: 'tr:blocks-done',
 
   aiConfig: 'ai:config',
   aiSaveConfig: 'ai:saveConfig',

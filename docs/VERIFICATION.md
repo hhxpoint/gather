@@ -440,6 +440,39 @@ docs/images/gather-pdf-export.png   # 952×1348，PDF 第 1 页
   - 冒烟结束后临时目录已删除，再次比对 `%APPDATA%\Gather` 83 项元数据仍与安装前完全一致，`Get-Process -Name Gather` 计数回到 `0`。
 - Release 正文后续仅通过 `gh release edit v0.3.1 --notes-file` 更新文字（补充精确大小/哈希表），不重跑 `release.yml`、不覆盖任何安装包资产，因此上述 SHA-256 在正文更新后保持不变。
 
+## 对照翻译（分屏右栏）与「入库 → 下载 PDF」实测（2026-12-24，v0.3.2）
+
+### 本地检查（Windows x64 实机，Node `v24.24.0`）
+
+- `npm run typecheck`：5 个 tsconfig 0 错误。
+- `npm test`：27 个测试文件，252 通过 + 2 跳过（共 254 项；跳过仍为 2 个 POSIX-only 用例）。较 v0.3.1 新增 `packages/paper-core/test/mirror.test.ts`（8 项）、`apps/desktop/test/mirror-fit.test.ts`（6 项）、`services.test.ts` 新增 `translateBlocksBatch` 重试（9 项）与 `acquireOpenAccessPdf` / 停滞看门狗 / 默认 fetch（7 项）、`library.test.ts` 新增元数据条目绑定 PDF（1 项）。
+- `npm run build`（desktop / site / cli）通过。
+
+### 真实应用 E2E（Playwright `connectOverCDP`，隔离 `--gather-user-data`，仓库外脚本）
+
+- 输入：两篇公开 arXiv PDF（DDPM 25 页、CLIP 48 页）通过命令行导入隔离库；文库选中 DDPM 行 → `Ctrl+Enter` 向右分屏 → 点右栏工具栏「对照翻译」按钮（`aria-pressed` 变为 `true`）。
+- 翻译链路（Edge 引擎，未配置任何 Key）：右栏状态走到「译 123/123 块」；DOM 中 `.mirror-block` 123 个，其中含中文 105 个；19 个侧栏页面带 `.mirror-layer`，这些页面内 `.textLayer` 计数为 0，主栏 `.textLayer` 保留 73 个；关闭对照翻译后右栏 `.textLayer` 恢复、`.mirror-block` 归零。空闲预取会在后台继续翻余下页面，因此不同轮次的块数在 122–144 之间浮动，均 100% 完成。
+- 几何对齐：右栏页面框与 canvas 尺寸一致（`600×776`）；「6 Conclusion」标题块译文「6 结论」实测 `topFrac 0.0865 / hFrac 0.0189`，与解析几何 `1-(710+13.5)/792`、`(12+3)/792` 一致；图表、公式、页眉页脚与参考文献保持原文原位，作者与邮箱行保留原文。
+- 滚动同步：勾选「同步滚动」后主栏 `scrollTop` 445 → 12936，右栏跟随 445 → 6504。
+- 主题：白纸 / 暖黄 / 夜间三档下译文块底色与滤镜后的纸色一致（截图核对，夜间无浅色块、暖黄无白块）。
+- 全程 `pageErrors = []`、`consoleErrors = []`，临时用户数据目录清理成功。
+
+### 「没有 PDF」空状态与「入库 → 搜索 → 下载」（真实应用 E2E，隔离数据目录）
+
+- 触发背景：用户安装版 v0.3.1 中，通过参考文献「入库」加入的 LIBERO 只有元数据，打开后永远「正在打开 PDF…」。只读检查用户库（复制 `gather.sqlite` + WAL 到临时目录后查询）：该条目 `storage='none'`、无 `digest`/`file_path`；`files/` 下仅有另一篇的 PDF。
+- 复现与修复验证：隔离实例用 `importCandidate(..., { downloadPdf: false })` 建元数据条目 → 文库行出现「无 PDF」标记 → 打开后显示「这篇文献还没有 PDF」空状态，2 秒内 DOM 子树变更 0 次、无 spinner（修复前每秒约 250 次切换）。
+- 一键下载（真实网络，arXiv 1706.03762，2,215,244 字节）：点击「下载开放获取 PDF」→ 按钮 / 状态显示「下载中 x / y MB」→ 文件落库 `storage='managed'`、`hasPdf=true` → 阅读器自动加载出 canvas，文库「无 PDF」标记消失；三次运行耗时 2.5 s / 16.2 s / 17.5 s。
+- 大文件验证：同一链路对 LIBERO（arXiv 2306.03310，37,420,885 字节，与 `curl` 全量字节数一致）真实下载并落库加载，耗时 294 s（当时链路约 130 KB/s）；另一轮链路降到约 60 KB/s 时 8 分钟内到 29.1 / 35.7 MB，进度显示正常，测试因等待上限先行结束（未计入通过项）。
+- 参考文献「入库」：打开 DDPM 的左栏「文献」页（73 条），后台自动标出「已在库中」；对「[4] Your GAN is secretly an energy-based model…（arXiv:2003.06060）」点「入库」→ 真实检索元数据、按标题相似度选中正确候选、下载 PDF → toast「已入库并下载 PDF：《Your GAN is Secretly an Energy-based Mod…》」，条目状态变「已在库中」，活跃条目 +1，0 页面错误。
+- Electron 网络探针（独立最小应用）：`session.resolveProxy('https://export.arxiv.org/pdf/…')` 返回 `DIRECT`；Node `fetch`、`net.fetch` 及其与 `AbortSignal.timeout` / `AbortSignal.any` 组合对 1 KB Range 请求均 `206 application/pdf`。
+
+### 未验证边界
+
+- 译文质量取决于所选引擎：免 Key 的 Edge 机器翻译在密集数学段落上偶有生硬表述，术语表「保留原词」会按设计留下英文词条；配置 OpenAI 兼容引擎后的对照翻译未做长文实测。
+- 扫描版 PDF（无文本层）只显示提示，不做 OCR；角色为公式/未知/参考文献的块不翻译。
+- 「系统代理感知 fetch」只在 `resolveProxy` 判定为代理时启用 Chromium `net.fetch`，本机系统代理为关闭状态，该分支仅由探针验证了 `net.fetch` 可用，未在真实 Clash/PAC 环境下做下载长测；非开放获取（需订阅）的文献只会得到明确的失败原因，不会绕过出版方权限。
+- Linux 实机与 200% 系统缩放下的译文块排版、大文件下载在 50 KB/s 以下链路的表现未走查。
+
 ## 维护
 
 - 每次功能/修复批次更新本文件与 [DEBUG_LOG.md](DEBUG_LOG.md)。

@@ -374,6 +374,38 @@ describe('Legacy 0.2.0 JSON migration', () => {
     expect(store.listAnnotations(imported.paper.id).map(a => a.id)).toContain('legacy-ann-1');
   });
 
+  it('binds a PDF that arrives later to the metadata-only entry with the same DOI or title (no twin entry)', async () => {
+    const store = new LibraryStore({ libraryRoot: makeTempDir() });
+    const meta = store.createPaper({
+      title: 'LIBERO: Benchmarking Knowledge Transfer for Lifelong Robot Learning',
+      authors: ['Bo Liu', 'Yifeng Zhu'],
+      year: 2023,
+      doi: '10.48550/arXiv.2306.03310',
+      arxivId: '2306.03310',
+      itemType: 'preprint',
+    });
+    const byDoi = await store.importPdf({
+      bytes: pdfBytes('libero'),
+      fileName: '2306.03310v3.pdf',
+      metadata: { title: 'Some wrong title from the filename', doi: 'https://doi.org/10.48550/arXiv.2306.03310' },
+    });
+    expect(byDoi.upgradedPlaceholder).toBe(true);
+    expect(byDoi.paper.id).toBe(meta.id);
+    expect(byDoi.paper.storage).toBe('managed');
+    /* Manually curated metadata must survive the binding. */
+    expect(byDoi.paper.title).toBe('LIBERO: Benchmarking Knowledge Transfer for Lifelong Robot Learning');
+    expect(byDoi.paper.authors).toEqual(['Bo Liu', 'Yifeng Zhu']);
+
+    const byTitle = store.createPaper({ title: 'Attention Is All You Need!', authors: ['Vaswani'] });
+    const imported = await store.importPdf({
+      bytes: pdfBytes('attn'),
+      fileName: '1706.03762.pdf',
+      metadata: { title: 'attention is all you need', authors: ['Vaswani, A.'] },
+    });
+    expect(imported.paper.id).toBe(byTitle.id);
+    expect(store.stats().activePapers).toBe(2);
+  });
+
   it('never overwrites existing real reading state and survives malformed JSON with backup and warning', async () => {
     const root = makeTempDir();
     const userData = makeTempDir('gather-ud2-');

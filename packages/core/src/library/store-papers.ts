@@ -21,6 +21,7 @@ import { bindVal, rowToReadingState, type PaperRow, type ReadingStateRow } from 
 import { removePaperFts, removePaperPages, replacePaperPages, restorePaperPagesFromCache, syncPaperFts } from './fts';
 import { runSearchPapers } from './search';
 import { storeManagedPdfSync } from './files';
+import { normalizeTitleKey } from '../identifiers';
 import {
   assertId,
   assertText,
@@ -122,6 +123,22 @@ export interface ImportPdfResult {
 export class StorePapers extends StoreCore {
   searchPapers(opts: SearchPapersOptions): SearchPapersResult {
     return runSearchPapers(this.db, opts);
+  }
+
+  /** Metadata-only entry (storage = none) matching an incoming PDF's DOI or normalised title. */
+  private findMetadataOnlyCounterpart(metaCols: Record<string, unknown>): PaperRow | undefined {
+    const doi = typeof metaCols.doi === 'string' ? normalizeDoi(metaCols.doi) : null;
+    const titleKey = typeof metaCols.title === 'string' ? normalizeTitleKey(metaCols.title) : '';
+    if (!doi && titleKey.length < 12) return undefined;
+    const rows = this.db
+      .prepare("SELECT * FROM papers WHERE storage = 'none' AND deleted_at IS NULL AND merged_into IS NULL ORDER BY date_added ASC")
+      .all() as unknown as PaperRow[];
+    if (doi) {
+      const byDoi = rows.find(r => typeof r.doi === 'string' && normalizeDoi(r.doi) === doi);
+      if (byDoi) return byDoi;
+    }
+    if (titleKey) return rows.find(r => normalizeTitleKey(String(r.title ?? '')) === titleKey);
+    return undefined;
   }
 
   async importPdf(input: ImportPdfInput): Promise<ImportPdfResult> {
@@ -232,9 +249,12 @@ export class StorePapers extends StoreCore {
         return;
       }
 
-      const placeholder = this.db
+      /* A PDF arriving later should bind to the metadata-only entry it belongs to (same DOI or
+         normalised title), e.g. a reference imported without its PDF, instead of creating a twin. */
+      const placeholder = (this.db
         .prepare("SELECT * FROM papers WHERE digest = ? AND storage = 'none' AND deleted_at IS NULL AND merged_into IS NULL ORDER BY date_added ASC LIMIT 1")
-        .get(digest) as unknown as PaperRow | undefined;
+        .get(digest) as unknown as PaperRow | undefined)
+        ?? this.findMetadataOnlyCounterpart(metaCols);
       if (placeholder) {
         paperId = placeholder.id;
         upgradedPlaceholder = true;

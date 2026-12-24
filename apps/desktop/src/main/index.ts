@@ -6,6 +6,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  net,
   protocol,
   safeStorage,
   screen,
@@ -14,6 +15,7 @@ import {
   Tray,
   type IpcMainInvokeEvent,
   type MenuItemConstructorOptions,
+  type WebContents,
 } from 'electron';
 import { createHash } from 'node:crypto';
 import { closeSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, watch, type FSWatcher } from 'node:fs';
@@ -47,9 +49,11 @@ import {
   type PaperMetadataInput,
   type PaperUpdateInput,
   type SearchPapersOptions,
+  type PaperRecord,
   type TagSelectorFilter,
 } from '@gather/core/library';
 import {
+  acquireOpenAccessPdf,
   buildLocalPaperOverview,
   buildPaperQaMessages,
   buildSelectionExplainMessages,
@@ -66,9 +70,13 @@ import {
   searchMetadataForPaper,
   selectRelevantPassages,
   ServiceError,
+  setDefaultFetch,
   streamOpenAiChat,
   testLlmConnection,
   translateText,
+  translateBlocksBatch,
+  type AcquirePdfHints,
+  type FetchLike,
   type MetadataCandidate,
   type TranslateEngine,
 } from '@gather/core/services';
@@ -88,6 +96,10 @@ import {
   type ImportSummary,
   type ImportTextSummary,
   type InitialOpenPayload,
+  type TranslateBlockDelta,
+  type TranslateBlockDone,
+  type MetaDownloadProgress,
+  type TranslateBlockRequestItem,
   type LlmSettingsPublic,
   type ParsedStructureCache,
   type PdfSourceInfo,
@@ -168,6 +180,7 @@ interface ServedSourceEntry {
 const servedSources = new Map<string, ServedSourceEntry>();
 
 const translateAborts = new Map<string, { controller: AbortController; ownerId: number }>();
+const blockTranslateAborts = new Map<string, { controller: AbortController; ownerId: number }>();
 const aiAborts = new Map<string, { controller: AbortController; ownerId: number }>();
 
 const secretCrypto = {
@@ -329,6 +342,24 @@ async function resolvePdfSource(rawPaperId: string, forceRepair: boolean): Promi
     forceRepair,
   });
   return pdfSourceToDto(prepared, forceRepair ? `?r=${Date.now()}` : '');
+}
+
+/**
+ * Node's fetch ignores the OS proxy settings while Chromium's net.fetch honours them
+ * (including PAC). For a URL the system routes through a proxy we fetch via Chromium;
+ * otherwise we keep Node's fetch so the SSRF checks stay in control of the socket.
+ */
+function createSystemProxyFetch(): FetchLike {
+  return async (url, init) => {
+    try {
+      const resolved = await session.defaultSession.resolveProxy(url);
+      const first = (resolved || '').split(';')[0]?.trim().toUpperCase() ?? '';
+      if (first.startsWith('PROXY') || first.startsWith('HTTPS') || first.startsWith('SOCKS')) {
+        return net.fetch(url, init as Parameters<typeof net.fetch>[1]);
+      }
+    } catch { /* resolveProxy unavailable: fall back to Node fetch */ }
+    return fetch(url, init);
+  };
 }
 
 function findFileForDigest(digest: string): { sourcePath: string; servedPath: string; size: number } | null {
@@ -955,9 +986,31 @@ async function lookupCandidatesForQuery(query: string, type: 'auto' | 'doi' | 'a
   return (await lookupMetadataCached(store, `title:paper:${normalizeTitleKey(q)}`, () => searchMetadataForPaper({ title: q, allowMedium: false }))).candidates;
 }
 
-async function downloadAndAttachPdf(paperId: string, url: string, swid?: number) {
-  const dl = await downloadOpenAccessPdf(url);
-  return store.attachPdfToPaper(paperId, { bytes: dl.bytes, mode: bootstrapConfig.importMode, sourceWindowId: swid });
+function acquireHintsForPaper(paper: PaperRecord): AcquirePdfHints {
+  return {
+    title: paper.title,
+    doi: paper.doi,
+    arxivId: paper.arxivId,
+    year: paper.year,
+    firstAuthor: paper.authors[0] ?? null,
+    openAccessPdfUrl: paper.url && /\.pdf($|\?)/i.test(paper.url) ? paper.url : null,
+  };
+}
+
+/** Download (direct link or discovered open-access copy) and attach to an existing entry. */
+async function downloadAndAttachPdf(paperId: string, url: string | undefined, swid?: number, sender?: WebContents) {
+  const onProgress = (loadedBytes: number, totalBytes: number | null): void => {
+    if (sender && !sender.isDestroyed()) sender.send(IPC_CHANNELS.metaDownloadProgress, { paperId, loadedBytes, totalBytes } satisfies MetaDownloadProgress);
+  };
+  let bytes: Uint8Array;
+  if (url) {
+    bytes = (await downloadOpenAccessPdf(url, { onProgress })).bytes;
+  } else {
+    const paper = store.getPaper(paperId);
+    if (!paper) throw new LibraryError('NOT_FOUND', '文献不存在。');
+    bytes = (await acquireOpenAccessPdf(acquireHintsForPaper(paper), { onProgress })).bytes;
+  }
+  return store.attachPdfToPaper(paperId, { bytes, mode: bootstrapConfig.importMode, sourceWindowId: swid });
 }
 
 async function importBibliographicItems(
@@ -1245,10 +1298,17 @@ function registerIpcHandlers(): void {
       throw new LibraryError('VALIDATION', '元数据候选格式无效。');
     }
     const opts = readImportOptions(raw);
-    const downloadPdf = raw['downloadPdf'] === true && Boolean(c.openAccessPdfUrl);
-    if (downloadPdf && c.openAccessPdfUrl) {
+    const downloadPdf = raw['downloadPdf'] === true;
+    if (downloadPdf) {
       try {
-        const dl = await downloadOpenAccessPdf(c.openAccessPdfUrl);
+        const dl = await acquireOpenAccessPdf({
+          title: c.item.title,
+          doi: c.item.doi,
+          arxivId: c.item.arxivId,
+          year: c.item.year,
+          firstAuthor: c.item.authors[0] ?? null,
+          openAccessPdfUrl: c.openAccessPdfUrl,
+        });
         const res = await store.importPdf({
           bytes: dl.bytes,
           fileName: safeExportFileName(c.item.title, 'pdf'),
@@ -1658,7 +1718,7 @@ function registerIpcHandlers(): void {
       sourceWindowId: event.sender.id,
     });
     if (raw['downloadPdf'] === true && !paper.digest && c.openAccessPdfUrl) {
-      paper = await downloadAndAttachPdf(paper.id, c.openAccessPdfUrl, event.sender.id);
+      paper = await downloadAndAttachPdf(paper.id, c.openAccessPdfUrl, event.sender.id, event.sender);
     }
     return paper;
   });
@@ -1667,10 +1727,30 @@ function registerIpcHandlers(): void {
     const paperId = reqId(raw['paperId'], '文献 ID');
     const paper = store.getPaper(paperId);
     if (!paper) throw new LibraryError('NOT_FOUND', '文献不存在。');
+    if (paper.storage !== 'none' && paper.filePath && existsSync(absPathForPaper(paper) ?? '')) {
+      throw new LibraryError('VALIDATION', '这篇文献已经有 PDF 了。');
+    }
     const url = optString(raw['url'], 'PDF URL', 2000);
-    const targetUrl = url ?? (paper.url && /\.pdf($|\?)/i.test(paper.url) ? paper.url : undefined);
-    if (!targetUrl) throw new ServiceError('INVALID_INPUT', '没有可用的开放获取 PDF 链接。');
-    return downloadAndAttachPdf(paper.id, targetUrl, event.sender.id);
+    return downloadAndAttachPdf(paper.id, url, event.sender.id, event.sender);
+  });
+
+  handle(IPC_CHANNELS.metaAttachPdfDialog, async (event, raw) => {
+    const paperId = reqId(raw['paperId'], '文献 ID');
+    const paper = store.getPaper(paperId);
+    if (!paper) throw new LibraryError('NOT_FOUND', '文献不存在。');
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const res = await dialog.showOpenDialog(win!, {
+      title: `为《${paper.title.slice(0, 40)}》选择 PDF`,
+      properties: ['openFile'],
+      filters: [{ name: 'PDF 文档', extensions: ['pdf'] }],
+    });
+    if (res.canceled || !res.filePaths[0]) return { paper: null, canceled: true };
+    const attached = store.attachPdfToPaper(paper.id, {
+      sourcePath: res.filePaths[0],
+      mode: bootstrapConfig.importMode,
+      sourceWindowId: event.sender.id,
+    });
+    return { paper: attached, canceled: false };
   });
 
   handle(IPC_CHANNELS.trTranslate, async (event, raw) => {
@@ -1713,6 +1793,89 @@ function registerIpcHandlers(): void {
   handle(IPC_CHANNELS.trCancel, (event, raw) => {
     const requestId = reqString(raw['requestId'], 'requestId', 100);
     const entry = translateAborts.get(requestId);
+    if (!entry || entry.ownerId !== event.sender.id) return false;
+    entry.controller.abort();
+    return true;
+  });
+
+  handle(IPC_CHANNELS.trBlocks, (event, raw) => {
+    const requestId = reqString(raw['requestId'], 'requestId', 120);
+    if (!/^[A-Za-z0-9:_-]{1,120}$/.test(requestId)) throw new ServiceError('INVALID_INPUT', 'requestId 不合法。');
+    const arr = raw['blocks'];
+    if (!Array.isArray(arr) || arr.length === 0 || arr.length > 120) {
+      throw new ServiceError('INVALID_INPUT', '翻译块列表为空或超出单次限制（120 块）。');
+    }
+    const blocks: TranslateBlockRequestItem[] = [];
+    let totalChars = 0;
+    for (const item of arr) {
+      const rec = optRecord(item);
+      const key = reqString(rec['key'], '块标识', 64);
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(key)) throw new ServiceError('INVALID_INPUT', '块标识不合法。');
+      const text = rawString(rec['text'], '块文本', 8000);
+      totalChars += text.length;
+      blocks.push({ key, text });
+    }
+    if (totalChars > 400_000) throw new ServiceError('INVALID_INPUT', '单次翻译文本总量超出限制。');
+    const settings = getTranslateSettings();
+    const engine = optEnum(raw['engine'], ['auto', 'edge', 'mymemory', 'openai'] as const, '翻译引擎') ?? settings.engine;
+    const targetLang = optString(raw['targetLang'], '目标语言', 32) ?? settings.targetLang;
+    let customModel: { baseUrl: string; model: string; apiKey?: string } | undefined;
+    if (engine === 'openai') {
+      const llm = getLlmSettings();
+      const apiKey = loadEncryptedApiKey(llm.profileId, secretCrypto, store) ?? undefined;
+      customModel = {
+        baseUrl: settings.customBaseUrl || llm.baseUrl,
+        model: settings.customModel || llm.model,
+        apiKey,
+      };
+    }
+    blockTranslateAborts.get(requestId)?.controller.abort();
+    const controller = new AbortController();
+    blockTranslateAborts.set(requestId, { controller, ownerId: event.sender.id });
+    const stopIfGone = (): void => {
+      if (event.sender.isDestroyed() && !controller.signal.aborted) controller.abort();
+    };
+    void (async () => {
+      try {
+        const { results, failed } = await translateBlocksBatch(blocks, {
+          engine,
+          targetLang,
+          sourceLang: settings.sourceLang,
+          terms: settings.glossary,
+          keepOriginalTerms: settings.keepOriginalTerms,
+          customModel,
+          cache: store,
+          signal: controller.signal,
+          concurrency: 2,
+          skipTargetLanguage: true,
+          onBlockResult: r => {
+            stopIfGone();
+            if (event.sender.isDestroyed()) return;
+            event.sender.send(IPC_CHANNELS.trBlocksDelta, { requestId, key: r.key, text: r.text, engine: r.engine } satisfies TranslateBlockDelta);
+          },
+          onBlockError: (key, message) => {
+            stopIfGone();
+            if (event.sender.isDestroyed()) return;
+            event.sender.send(IPC_CHANNELS.trBlocksDelta, { requestId, key, error: message } satisfies TranslateBlockDelta);
+          },
+        });
+        if (!event.sender.isDestroyed()) {
+          event.sender.send(IPC_CHANNELS.trBlocksDone, { requestId, ok: results.length, failed: failed.length, aborted: controller.signal.aborted || undefined } satisfies TranslateBlockDone);
+        }
+      } catch {
+        if (!event.sender.isDestroyed()) {
+          event.sender.send(IPC_CHANNELS.trBlocksDone, { requestId, ok: 0, failed: blocks.length } satisfies TranslateBlockDone);
+        }
+      } finally {
+        blockTranslateAborts.delete(requestId);
+      }
+    })();
+    return { accepted: blocks.length };
+  });
+
+  handle(IPC_CHANNELS.trBlocksCancel, (event, raw) => {
+    const requestId = reqString(raw['requestId'], 'requestId', 120);
+    const entry = blockTranslateAborts.get(requestId);
     if (!entry || entry.ownerId !== event.sender.id) return false;
     entry.controller.abort();
     return true;
@@ -2150,6 +2313,7 @@ if (!gotLock) {
     lastMigration = migrateLegacyJsonStores(store, userDataDir);
     startNotesWatcher();
     await protocol.handle('gather-pdf', handlePdfProtocol);
+    setDefaultFetch(createSystemProxyFetch());
     setupCsp();
     registerIpcHandlers();
     buildAppMenu();

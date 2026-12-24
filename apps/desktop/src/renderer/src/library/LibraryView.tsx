@@ -227,6 +227,26 @@ export function LibraryView({ tabId, active }: { tabId: string; active: boolean 
     }
   }, [ws]);
 
+  /* Metadata-only entries: fetch the open-access PDF or bind a local file without opening the reader. */
+  const acquirePdfFor = useCallback(async (paperId: string): Promise<void> => {
+    ws.toast('正在搜索并下载开放获取 PDF…');
+    try {
+      const paper = await window.gather.meta.downloadPdf(paperId);
+      ws.toast(`已下载并关联 PDF（${((paper.fileSize ?? 0) / 1024 / 1024).toFixed(1)} MB）：${paper.title.slice(0, 40)}`);
+    } catch (err) {
+      ws.toast(errorMessage(err));
+    }
+  }, [ws]);
+
+  const attachPdfFor = useCallback(async (paperId: string): Promise<void> => {
+    try {
+      const res = await window.gather.meta.attachPdfDialog(paperId);
+      if (res.paper) ws.toast(`已关联 PDF：${res.paper.title.slice(0, 40)}`);
+    } catch (err) {
+      ws.toast(errorMessage(err));
+    }
+  }, [ws]);
+
   const rowMenu = useCallback((item: PaperListItem, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -242,6 +262,10 @@ export function LibraryView({ tabId, active }: { tabId: string; active: boolean 
           { label: '在当前标签打开', onSelect: () => openPaperInTab(item.id) },
           { label: '在新窗口打开', shortcut: 'Shift+Enter', onSelect: () => void window.gather.app.newWindow({ paperId: item.id }) },
           { label: '向右分屏对照阅读', onSelect: () => ws.openSplitWithPaper(item.id) },
+          ...(item.hasPdf ? [] : [
+            { label: '下载开放获取 PDF', onSelect: () => void acquirePdfFor(item.id) },
+            { label: '关联本地 PDF…', onSelect: () => void attachPdfFor(item.id) },
+          ]),
           { sep: true },
           { label: '复制书目引用', shortcut: 'Ctrl+Shift+C', onSelect: () => ws.runCommand('cite.copyBib') },
           { label: '复制文内引用', shortcut: 'Ctrl+Shift+A', onSelect: () => ws.runCommand('cite.copyInText') },
@@ -253,7 +277,7 @@ export function LibraryView({ tabId, active }: { tabId: string; active: boolean 
           { label: multi ? `将 ${ids.length} 篇移入回收站` : '移入回收站', danger: true, shortcut: 'Delete', onSelect: () => void softDeleteSelected(ids) },
         ];
     menu.show({ x: e.clientX, y: e.clientY, items: trashItems });
-  }, [inTrash, items, menu, openPaperInTab, permanentDeleteSelected, restoreSelected, selectOnly, softDeleteSelected, toggleStar, ws]);
+  }, [inTrash, items, menu, openPaperInTab, permanentDeleteSelected, restoreSelected, selectOnly, softDeleteSelected, toggleStar, ws, acquirePdfFor, attachPdfFor]);
 
   /* ---------- command scope ---------- */
 
@@ -502,6 +526,15 @@ export function LibraryView({ tabId, active }: { tabId: string; active: boolean 
                     <ReadDot state={item.readState} />
                     <FileText size={14} strokeWidth={1.5} style={{ flex: 'none', color: item.hasPdf ? 'var(--accent)' : 'var(--text-3)' }} />
                     <span className="title-text">{titleOf(item)}</span>
+                    {!item.hasPdf && !item.deletedAt ? (
+                      <span
+                        className="hint-text"
+                        style={{ fontSize: 11, border: '1px solid var(--border)', borderRadius: 4, padding: '0 5px', marginLeft: 6, lineHeight: '16px', flex: 'none' }}
+                        title="只有元数据，没有 PDF：右键可下载开放获取版本或关联本地文件"
+                      >
+                        无 PDF
+                      </span>
+                    ) : null}
                     {hasFulltextMatches && item.matchedPages?.length ? (
                       <span className="snippet-text">
                         P.{(item.matchedPages[0].pageIndex ?? 0) + 1}：<SnippetView snippet={item.matchedPages[0].snippet} />

@@ -21,7 +21,10 @@ export function ReaderView(props: ReaderViewProps): ReactNode {
   const [syncZoom, setSyncZoom] = useState(() => localStorage.getItem('gather.syncZoom') === '1');
   const mainRef = useRef<ReaderPaneHandle>(null);
   const sideRef = useRef<ReaderPaneHandle>(null);
-  const syncingRef = useRef(false);
+  /* Echo guard: scroll events caused by our own applyScrollRatio arrive within a frame or two. Timestamps
+     (not rAF) are used because an occluded window pauses rAF and would otherwise lock the guard forever. */
+  const lastMainSyncRef = useRef(0);
+  const lastSideSyncRef = useRef(0);
 
   useEffect(() => {
     void window.gather.library.getPaper(paperId).then(p => {
@@ -37,13 +40,17 @@ export function ReaderView(props: ReaderViewProps): ReactNode {
   }, [splitPaperId]);
 
   const mirror = (dir: 'main' | 'side', ratio: number): void => {
-    if (!syncScroll || syncingRef.current) return;
-    syncingRef.current = true;
-    const target = dir === 'main' ? sideRef.current : mainRef.current;
-    target?.applyScrollRatio(ratio);
-    requestAnimationFrame(() => {
-      syncingRef.current = false;
-    });
+    if (!syncScroll) return;
+    const now = performance.now();
+    if (dir === 'main') {
+      if (now - lastSideSyncRef.current < 150) return;
+      lastMainSyncRef.current = now;
+      sideRef.current?.applyScrollRatio(ratio);
+    } else {
+      if (now - lastMainSyncRef.current < 150) return;
+      lastSideSyncRef.current = now;
+      mainRef.current?.applyScrollRatio(ratio);
+    }
   };
 
   const mirrorZoom = (dir: 'main' | 'side', zoom: number): void => {
@@ -105,6 +112,7 @@ export function ReaderView(props: ReaderViewProps): ReactNode {
             paperId={splitPaperId}
             active={active}
             compactSide
+            enableMirror
             paperTitle={sideTitle}
             onSyncScroll={ratio => mirror('side', ratio)}
             onSyncZoom={zoom => mirrorZoom('side', zoom)}
