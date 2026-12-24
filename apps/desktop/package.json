@@ -1,6 +1,6 @@
 {
   "name": "@gather/desktop",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "private": true,
   "description": "Gather 文献阅读与管理工作台",
   "author": "Gather contributors",
@@ -15,9 +15,9 @@
     "dist": "electron-vite build && electron-builder --publish never"
   },
   "dependencies": {
-    "@gather/core": "0.3.4",
-    "@gather/editor": "0.3.4",
-    "@gather/paper-core": "0.3.4",
+    "@gather/core": "0.3.5",
+    "@gather/editor": "0.3.5",
+    "@gather/paper-core": "0.3.5",
     "lucide-react": "^1.31.0",
     "pdfjs-dist": "^5.4.530",
     "react": "^19.0.0",
