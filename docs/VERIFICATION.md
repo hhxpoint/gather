@@ -503,6 +503,18 @@ docs/images/gather-pdf-export.png   # 952×1348，PDF 第 1 页
 - 安装后用户数据比对：`%APPDATA%\Gather` 80 项快照与安装前 85 项的差异全部落在用户 **18:13:55 退出程序瞬间**的收尾写入（SQLite 把 2.2 MB WAL checkpoint 进 `gather.sqlite`、`-wal/-shm` 消失、`window-bounds-v2.json` 与 `lockfile` 回写/删除、Chromium GPUCache/DIPS/Session Storage 回写，最后一个文件写于 18:13:55.365）；该时刻之后（安装与两轮隔离冒烟期间）目录内没有任何文件被修改。用户的 PDF（`files/58/5898…pdf`，6,381,830 B，mtime 2026-12-23 11:46）与笔记文件（`notes/a8c70a60-….md`，mtime 2026-12-23 11:50）大小与时间戳不变。
 - 本轮 Release 正文只通过 `gh release edit v0.3.2 --notes-file` 写入说明与哈希表，不重跑 `release.yml`、不覆盖任何资产。
 
+## v0.3.3 全文对照翻译明文入口实测（Windows 桌面 Electron E2E）
+
+- 脚本：仓库外 `fulltext-btn-e2e.cjs`（Playwright `connectOverCDP` 驱动真实 Electron，隔离 `--gather-user-data` 临时目录，命令行导入公开 DDPM arXiv PDF `2006.11239v2`）。
+- 结果（`fulltext-btn-e2e-result.json`，`pass: true`）：
+  - 单页阅读状态工具栏存在可见按钮「全文对照翻译」；
+  - 点击后自动出现 `.reader-pane.side[data-mirror-split="1"]`，右栏 `aria-pressed="true"`（无需手动二次开启），同步滚动自动勾选；
+  - 联网译出中文块：本轮 14 块（样例「去噪扩散概率模型」「摘要」），满足 ≥8 断言；按钮文案变为「退出对照」；
+  - 打开右侧「翻译」栏，顶部卡片可见且按钮显示「退出全文对照翻译」；点击退出后分屏关闭、主按钮恢复「全文对照翻译」；
+  - 再从面板按钮开启，分屏与右栏对照翻译再次自动打开；
+  - `pageErrors = []`。
+- 截图：`docs/images/showcase/fulltext-mirror-entry.png`（开启后实拍，右栏内层工具栏精简后「译 23/26」完整可见）。
+
 ## 维护
 
 - 每次功能/修复批次更新本文件与 [DEBUG_LOG.md](DEBUG_LOG.md)。

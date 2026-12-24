@@ -970,6 +970,7 @@ mark {
   border-bottom: 1px solid var(--border);
   background: var(--bg-base);
 }
+.reader-toolbar .page-total { white-space: nowrap; flex: none; }
 .reader-toolbar .doc-title {
   font-family: var(--font-serif);
   font-size: 13px;
@@ -977,7 +978,7 @@ mark {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  min-width: 60px;
+  min-width: 0;
   flex: 1;
   text-align: center;
 }

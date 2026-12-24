@@ -24,6 +24,8 @@ interface ReaderRightPanelProps {
   onJumpPage(pageIndex: number, ratio?: number): void;
   onAnnotationsChanged(): Promise<void> | void;
   onActionToast(t: { message: string; undo?: () => Promise<void> }): void;
+  mirrorSplitActive?: boolean;
+  onToggleMirrorSplit?(): void;
 }
 
 const KIND_LABEL: Record<AnnotationRecord['kind'], string> = {
@@ -66,6 +68,8 @@ export function ReaderRightPanel(props: ReaderRightPanelProps): ReactNode {
           currentPageIndex={props.currentPageIndex}
           structure={props.structure}
           handoff={props.handoff}
+          mirrorSplitActive={props.mirrorSplitActive}
+          onToggleMirrorSplit={props.onToggleMirrorSplit}
         />
       ) : null}
       {props.tab === 'ai' ? (

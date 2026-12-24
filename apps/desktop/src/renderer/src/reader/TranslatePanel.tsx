@@ -18,6 +18,8 @@ interface TranslatePanelProps {
   currentPageIndex: number;
   structure: ParsedStructureCache | null;
   handoff: SelectionHandoff | null;
+  mirrorSplitActive?: boolean;
+  onToggleMirrorSplit?(): void;
 }
 
 interface BlockResult {
@@ -102,6 +104,29 @@ export function TranslatePanel(props: TranslatePanelProps): ReactNode {
 
   return (
     <div className="rail-panel-scroll" style={{ padding: 0 }}>
+      {props.onToggleMirrorSplit ? (
+        <div className="tr-block" style={{ borderTop: 'none', borderBottom: '1px solid var(--border)' }} data-fulltext-mirror-panel>
+          <div className="hint-text" style={{ marginBottom: 6, fontWeight: 500, color: 'var(--text-1)' }}>
+            <Languages size={13} strokeWidth={1.5} style={{ verticalAlign: -2 }} /> 全文对照翻译（整篇逐段中文）
+          </div>
+          <button
+            className={`btn${props.mirrorSplitActive ? '' : ' primary'}`}
+            style={{ width: '100%', justifyContent: 'center' }}
+            data-fulltext-mirror-panel-btn={props.mirrorSplitActive ? 'on' : 'off'}
+            onClick={props.onToggleMirrorSplit}
+          >
+            {props.mirrorSplitActive ? '退出全文对照翻译' : '开启全文对照翻译'}
+          </button>
+          <div className="hint-text" style={{ marginTop: 6, lineHeight: 1.6 }}>
+            {props.mirrorSplitActive
+              ? '已在右侧开启：左原文、右译文并同步滚动。实时进度看右栏工具栏的「译 x/y」。'
+              : '一键自动左右分屏：左边保留原文，右边在同页同位置显示中文译文，图表、公式原位不动。'}
+          </div>
+          <div className="hint-text" style={{ marginTop: 4, lineHeight: 1.6 }}>
+            引擎用「设置 → 翻译」的默认引擎（默认自动，走 Edge 免费机翻）；后台会继续预翻后面的页。
+          </div>
+        </div>
+      ) : null}
       <div style={{ padding: '8px 8px 0' }}>
         <div className="hint-text" style={{ marginBottom: 6 }}>引擎</div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>

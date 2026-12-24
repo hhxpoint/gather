@@ -31,8 +31,10 @@ export default function AppShell(): ReactNode {
               <SettingsView />
             ) : t.paperId ? (
               <ReaderView
+                tabId={t.id}
                 paperId={t.paperId}
                 splitPaperId={t.splitPaperId ?? null}
+                mirrorToken={t.mirrorToken ?? 0}
                 active={t.id === ws.activeTabId}
                 onSplitChange={id => ws.setSplit(t.id, id)}
               />

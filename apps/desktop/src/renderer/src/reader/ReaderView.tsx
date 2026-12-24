@@ -6,8 +6,10 @@ import { useWorkspace } from '../store/workspace';
 import { ReaderPane, type ReaderPaneHandle } from './ReaderPane';
 
 interface ReaderViewProps {
+  tabId: string;
   paperId: string;
   splitPaperId: string | null;
+  mirrorToken: number;
   active: boolean;
   onSplitChange(splitPaperId: string | null): void;
 }
@@ -39,6 +41,19 @@ export function ReaderView(props: ReaderViewProps): ReactNode {
     }).catch(() => undefined);
   }, [splitPaperId]);
 
+  const mirrorSplitActive = splitPaperId === paperId;
+
+  useEffect(() => {
+    if (!props.mirrorToken) return;
+    setSyncScroll(true);
+    localStorage.setItem('gather.syncScroll', '1');
+  }, [props.mirrorToken]);
+
+  const toggleMirrorSplit = (): void => {
+    if (splitPaperId === paperId) props.onSplitChange(null);
+    else ws.startMirrorSplit(props.tabId, paperId);
+  };
+
   const mirror = (dir: 'main' | 'side', ratio: number): void => {
     if (!syncScroll) return;
     const now = performance.now();
@@ -68,11 +83,13 @@ export function ReaderView(props: ReaderViewProps): ReactNode {
         registerFocus
         registerScope
         paperTitle={mainTitle}
+        mirrorSplitActive={mirrorSplitActive}
+        onToggleMirrorSplit={toggleMirrorSplit}
         onSyncScroll={ratio => mirror('main', ratio)}
         onSyncZoom={zoom => mirrorZoom('main', zoom)}
       />
       {splitPaperId ? (
-        <div className="reader-pane side">
+        <div className="reader-pane side" data-mirror-split={mirrorSplitActive ? '1' : '0'}>
           <div className="reader-toolbar" style={{ gap: 10 }}>
             <label className="hint-text" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
               <input
@@ -98,7 +115,7 @@ export function ReaderView(props: ReaderViewProps): ReactNode {
               />
               同步缩放
             </label>
-            <span className="doc-title">{sideTitle}</span>
+            <span className="doc-title">{mirrorSplitActive ? '中文对照（左原文 · 右译文）' : sideTitle}</span>
             <button
               className="btn small ghost"
               title="关闭分屏"
@@ -113,6 +130,7 @@ export function ReaderView(props: ReaderViewProps): ReactNode {
             active={active}
             compactSide
             enableMirror
+            autoMirrorToken={props.mirrorToken}
             paperTitle={sideTitle}
             onSyncScroll={ratio => mirror('side', ratio)}
             onSyncZoom={zoom => mirrorZoom('side', zoom)}

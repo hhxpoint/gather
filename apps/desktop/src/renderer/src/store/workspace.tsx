@@ -30,6 +30,8 @@ export interface Tab {
   kind: TabKind;
   paperId?: string;
   splitPaperId?: string | null;
+  /** Bumped each time full-text mirror translation is started from the UI so the side pane turns it on. */
+  mirrorToken?: number;
   title: string;
   pinned?: boolean;
 }
@@ -98,6 +100,7 @@ export interface WorkspaceApi {
   setActiveTab(id: string): void;
   openPaper(paperId: string, opts?: { focus?: PaperFocusRequest }): void;
   setSplit(tabId: string, splitPaperId: string | null): void;
+  startMirrorSplit(tabId: string, paperId: string): void;
   openSplitWithPaper(paperId: string): void;
   closeTab(tabId: string): void;
   reopenTab(): void;
@@ -490,7 +493,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): ReactN
   const deliverFocusRef = useRef<(paperId: string, req: PaperFocusRequest) => void>(() => undefined);
 
   const setSplit = useCallback((tabId: string, splitPaperId: string | null) => {
-    setTabs(prev => prev.map(t => (t.id === tabId ? { ...t, splitPaperId } : t)));
+    setTabs(prev => prev.map(t => (t.id === tabId ? { ...t, splitPaperId, mirrorToken: splitPaperId ? t.mirrorToken : undefined } : t)));
+  }, []);
+
+  const startMirrorSplit = useCallback((tabId: string, paperId: string) => {
+    setTabs(prev => prev.map(t => (t.id === tabId ? { ...t, splitPaperId: paperId, mirrorToken: (t.mirrorToken ?? 0) + 1 } : t)));
   }, []);
 
   const openSplitWithPaper = useCallback((targetPaperId: string) => {
@@ -894,6 +901,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): ReactN
     setActiveTab,
     openPaper,
     setSplit,
+    startMirrorSplit,
     openSplitWithPaper,
     closeTab,
     reopenTab,
@@ -925,7 +933,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): ReactN
     duplicatesOpen, getSelectedIds, helpOpen, importKind, indexStatus, libraryTick, leftCollapsed, markReaderParsed,
     menuApi, openLibraryTab, openPaper, openSettingsTab, openSplitWithPaper, setActiveTab, overlayDepth, popOverlay, pushEscape, pushOverlay,
     quickOpen, registerCommandScope, registerPaperFocus, reopenTab, runCommand, runUndo, searchFocusTick,
-    setSelectedIdsProvider, setSplit, setUiPrefs, setQuickOpen, setDuplicatesOpen, setHelpOpen,
+    setSelectedIdsProvider, setSplit, startMirrorSplit, setUiPrefs, setQuickOpen, setDuplicatesOpen, setHelpOpen,
     stats, startIndexer, tabs, titleForPaper, toast, toasts, toggleDetails, toggleLeft, uiPrefs, undoToast,
   ]);
 

@@ -58,6 +58,10 @@ interface ReaderPaneProps {
   compactSide?: boolean;
   /** Show the bilingual mirror (对照翻译) toggle in the toolbar. */
   enableMirror?: boolean;
+  /** Incremented when full-text mirror translation is requested from outside; turns mirror on. */
+  autoMirrorToken?: number;
+  mirrorSplitActive?: boolean;
+  onToggleMirrorSplit?(): void;
   paperTitle: string;
   onSyncScroll?(ratio: number): void;
   onSyncZoom?(zoom: number): void;
@@ -397,6 +401,12 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
     if (!next) clearMirror();
     setMirrorOn(next);
   }, [clearMirror]);
+
+  useEffect(() => {
+    if (!props.autoMirrorToken) return;
+    localStorage.setItem('gather.mirrorTranslate', '1');
+    setMirrorOn(true);
+  }, [props.autoMirrorToken]);
 
   useEffect(() => {
     clearMirror();
@@ -1322,45 +1332,61 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
           aria-label="页码"
         />
         <span className="page-total tabular">/ {numPages}</span>
-        <span style={{ width: 8 }} />
-        <button className="icon-btn" title="缩小" onClick={() => setZoom(zoom / 1.2)}><Minus size={16} strokeWidth={1.5} /></button>
-        <span className="page-total tabular" style={{ minWidth: 44, textAlign: 'center' }}>{Math.round(zoom * 100)}%</span>
-        <button className="icon-btn" title="放大" onClick={() => setZoom(zoom * 1.2)}><Plus size={16} strokeWidth={1.5} /></button>
-        <button className="icon-btn" title="适宽" onClick={fitWidth}><RectangleHorizontal size={16} strokeWidth={1.5} /></button>
-        <span style={{ width: 8 }} />
-        <Segmented
-          value={layout}
-          options={[
-            { value: 'continuous', label: '连续', title: '连续滚动' },
-            { value: 'single', label: '单页', title: '单页' },
-            { value: 'two-page', label: '双页', title: '双页对开' },
-          ]}
-          onChange={v => setLayout(v)}
-        />
-        <select
-          className="select"
-          value={paperTheme}
-          onChange={e => {
-            const v = e.target.value as 'default' | 'sepia' | 'parchment' | 'night';
-            setPaperTheme(v);
-            localStorage.setItem('gather.paperTheme', v);
-          }}
-          title="纸张主题"
-        >
-          <option value="default">白纸</option>
-          <option value="sepia">暖黄</option>
-          <option value="parchment">羊皮纸</option>
-          <option value="night">夜间</option>
-        </select>
+        {!props.compactSide ? (
+          <>
+            <span style={{ width: 8 }} />
+            <button className="icon-btn" title="缩小" onClick={() => setZoom(zoom / 1.2)}><Minus size={16} strokeWidth={1.5} /></button>
+            <span className="page-total tabular" style={{ minWidth: 44, textAlign: 'center' }}>{Math.round(zoom * 100)}%</span>
+            <button className="icon-btn" title="放大" onClick={() => setZoom(zoom * 1.2)}><Plus size={16} strokeWidth={1.5} /></button>
+            <button className="icon-btn" title="适宽" onClick={fitWidth}><RectangleHorizontal size={16} strokeWidth={1.5} /></button>
+            <span style={{ width: 8 }} />
+            <Segmented
+              value={layout}
+              options={[
+                { value: 'continuous', label: '连续', title: '连续滚动' },
+                { value: 'single', label: '单页', title: '单页' },
+                { value: 'two-page', label: '双页', title: '双页对开' },
+              ]}
+              onChange={v => setLayout(v)}
+            />
+            <select
+              className="select"
+              value={paperTheme}
+              onChange={e => {
+                const v = e.target.value as 'default' | 'sepia' | 'parchment' | 'night';
+                setPaperTheme(v);
+                localStorage.setItem('gather.paperTheme', v);
+              }}
+              title="纸张主题"
+            >
+              <option value="default">白纸</option>
+              <option value="sepia">暖黄</option>
+              <option value="parchment">羊皮纸</option>
+              <option value="night">夜间</option>
+            </select>
+          </>
+        ) : null}
+        {props.onToggleMirrorSplit ? (
+          <button
+            className={`btn small${props.mirrorSplitActive ? ' primary' : ''}`}
+            style={{ flex: 'none' }}
+            data-fulltext-mirror-btn={props.mirrorSplitActive ? 'on' : 'off'}
+            title={props.mirrorSplitActive ? '退出全文对照翻译（关闭右侧中文栏）' : '全文对照翻译：自动分屏，左边原文，右边按原位显示中文译文，图表与公式不动'}
+            onClick={props.onToggleMirrorSplit}
+          >
+            <Languages size={13} strokeWidth={1.5} /> {props.mirrorSplitActive ? '退出对照' : '全文对照翻译'}
+          </button>
+        ) : null}
         {props.enableMirror ? (
           <>
             <button
-              className={`icon-btn${mirrorActive ? ' active' : ''}`}
+              className={`btn small${mirrorActive ? ' primary' : ''}`}
+              style={{ flex: 'none' }}
               title="对照翻译：本栏每页按原位显示中文译文，图表与公式保持原样"
               aria-pressed={mirrorActive}
               onClick={toggleMirror}
             >
-              <Languages size={16} strokeWidth={1.5} />
+              <Languages size={13} strokeWidth={1.5} /> 对照翻译
             </button>
             {mirrorActive && mirrorStatus.total > 0 ? (
               <span
@@ -1552,6 +1578,8 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
             onJumpPage={scrollToPage}
             onAnnotationsChanged={refreshAnnotations}
             onActionToast={setActionToast}
+            mirrorSplitActive={props.mirrorSplitActive}
+            onToggleMirrorSplit={props.onToggleMirrorSplit}
           />
         ) : null}
         {!props.compactSide ? (
