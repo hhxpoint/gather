@@ -12,7 +12,7 @@
 [![CI](https://github.com/hhxpoint/gather/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hhxpoint/gather/actions/workflows/ci.yml)
 [![Deploy website](https://github.com/hhxpoint/gather/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/hhxpoint/gather/actions/workflows/pages.yml)
 
-[项目主页](https://hhxpoint.github.io/gather/) · [下载 v0.3.1 安装包](#下载与校验) · [从源码构建](#从源码构建与运行) · [上手文档](docs/QUICKSTART.md) · [工程记录](docs/DEBUG_LOG.md)
+[项目主页](https://hhxpoint.github.io/gather/) · [下载 v0.3.2 安装包](#下载与校验) · [从源码构建](#从源码构建与运行) · [上手文档](docs/QUICKSTART.md) · [工程记录](docs/DEBUG_LOG.md)
 
 </div>
 
@@ -173,7 +173,7 @@ AI 设置与 Key 保护：设置页内置 **DeepSeek、OpenAI、SiliconFlow、Mo
 
 **明确未完成、或未做完整验证的边界**：
 
-- **Release 与安装包**：GitHub Releases 当前公开版为 `v0.3.1`（Windows NSIS/便携版、Linux AppImage/deb），历史 `v0.1.0` 写作版保留备查。所有安装包均**未做代码签名**，Windows SmartScreen 会提示「未知发布者」；**没有自动更新**，也没有签名证书链与干净 VM 升级/回滚矩阵；Linux 包由 CI 构建上传，尚未在 Linux 桌面实机做 GUI 验收。
+- **Release 与安装包**：GitHub Releases 当前公开版为 `v0.3.2`（Windows NSIS/便携版、Linux AppImage/deb），上一版 `v0.3.1` 与历史 `v0.1.0` 写作版保留备查。所有安装包均**未做代码签名**，Windows SmartScreen 会提示「未知发布者」；**没有自动更新**，也没有签名证书链与干净 VM 升级/回滚矩阵；Linux 包由 CI 构建上传，尚未在 Linux 桌面实机做 GUI 验收。
 - **AI 与联网长测**：AI 流式问答代码与预设已完成，但本轮未对真实付费模型端点做长时间多轮稳定性测试；元数据联网补全与 OA PDF 自动下载同理，受外部服务限流与网络状况影响。未配置 Key 时的本地规则速览是启发式抽取，不是大模型理解。
 - **解析深度**：`paper-core` 是几何启发式解析（双栏切分、字号/编号/前缀规则），未接入 GROBID / CERMINE 语义模型；公式、表格单元格与图片内容未结构化。
 - **对照翻译与入库下载的边界**：公式、参考文献、页眉页脚、作者与邮箱行不翻译，扫描版 PDF 无文本层时只提示不可用；免 Key 的 Edge 机器翻译在密集数学段落上偶有生硬表述，译文质量由所选引擎决定，配置 OpenAI 兼容引擎后的长文效果未做实测。开放获取下载只走公开来源（arXiv / OpenAlex / Semantic Scholar 指向的副本），需订阅的出版方页面不会绕过权限；「系统代理感知」下载分支只在系统设置了代理时启用，本机未在真实代理环境做长测。
@@ -182,29 +182,26 @@ AI 设置与 Key 保护：设置页内置 **DeepSeek、OpenAI、SiliconFlow、Mo
 
 ## 下载与校验
 
-下面是 **v0.3.1** 公开安装包，包含本文展示的文献库、PDF 阅读、批注笔记与 AI 伴读全部能力。历史 `v0.1.0` 纯写作版仍在 [v0.1.0 Release](https://github.com/hhxpoint/gather/releases/tag/v0.1.0) 备查。二进制只放在 GitHub Releases，不进入 Pages 或 npm。
+下面是 **v0.3.2** 公开安装包，包含本文展示的文献库、PDF 阅读、批注笔记、分屏对照翻译、参考文献入库下载与 AI 伴读全部能力。历史 `v0.3.1`、`v0.1.0` 仍在各自的 [Release 页面](https://github.com/hhxpoint/gather/releases) 备查。二进制只放在 GitHub Releases，不进入 Pages 或 npm。
 
-> **v0.3.2 正在发布**：tag `v0.3.2` 已推送、GitHub Actions 构建中；构建完成并本机核验哈希后，本节会替换为 v0.3.2 的大小与 SHA-256（见 [v0.3.2 Release](https://github.com/hhxpoint/gather/releases/tag/v0.3.2)）。
-
-GitHub [v0.3.1 正式版页面](https://github.com/hhxpoint/gather/releases/tag/v0.3.1) · 官方清单 [`SHA256SUMS.txt`](https://github.com/hhxpoint/gather/releases/download/v0.3.1/SHA256SUMS.txt)。下列大小与 SHA-256 已与 Release 资产 API 的 `size`/`digest` 及 `SHA256SUMS.txt` 交叉核对一致（构建自 tag `v0.3.1`，提交 `49a4376`）。
+GitHub [v0.3.2 正式版页面](https://github.com/hhxpoint/gather/releases/tag/v0.3.2) · 官方清单 [`SHA256SUMS.txt`](https://github.com/hhxpoint/gather/releases/download/v0.3.2/SHA256SUMS.txt)。下列大小与 SHA-256 已与 Release 资产 API 的 `size`/`digest` 及 `SHA256SUMS.txt` 交叉核对一致（构建自 tag `v0.3.2`，提交 `3aee6c8`）。
 
 | 平台 | 文件 | 大小 | 说明 |
 | --- | --- | --- | --- |
-| Windows x64 | [Gather-Setup-0.3.1.exe](https://github.com/hhxpoint/gather/releases/download/v0.3.1/Gather-Setup-0.3.1.exe) | 124,155,722 B（约 118.4 MiB） | NSIS 安装版（推荐），可选安装目录，创建开始菜单/桌面快捷方式 |
-| Windows x64 | [Gather-Portable-0.3.1.exe](https://github.com/hhxpoint/gather/releases/download/v0.3.1/Gather-Portable-0.3.1.exe) | 110,403,914 B（约 105.3 MiB） | 便携版，单文件直接运行 |
-| Linux x86_64 | [Gather-0.3.1-linux-x86_64.AppImage](https://github.com/hhxpoint/gather/releases/download/v0.3.1/Gather-0.3.1-linux-x86_64.AppImage) | 148,890,154 B（约 142.0 MiB） | AppImage；需先 `chmod +x`；图形会话未实测 |
-| Linux amd64 | [Gather-0.3.1-linux-amd64.deb](https://github.com/hhxpoint/gather/releases/download/v0.3.1/Gather-0.3.1-linux-amd64.deb) | 115,469,296 B（约 110.1 MiB） | Debian/Ubuntu 包；图形会话未实测 |
-| 全部 | [SHA256SUMS.txt](https://github.com/hhxpoint/gather/releases/download/v0.3.1/SHA256SUMS.txt) | 377 B | 四个安装包的 SHA-256 官方清单 |
+| Windows x64 | [Gather-Setup-0.3.2.exe](https://github.com/hhxpoint/gather/releases/download/v0.3.2/Gather-Setup-0.3.2.exe) | 124,160,825 B（约 118.4 MiB） | NSIS 安装版（推荐），可选安装目录，创建开始菜单/桌面快捷方式 |
+| Windows x64 | [Gather-Portable-0.3.2.exe](https://github.com/hhxpoint/gather/releases/download/v0.3.2/Gather-Portable-0.3.2.exe) | 110,412,478 B（约 105.3 MiB） | 便携版，单文件直接运行 |
+| Linux x86_64 | [Gather-0.3.2-linux-x86_64.AppImage](https://github.com/hhxpoint/gather/releases/download/v0.3.2/Gather-0.3.2-linux-x86_64.AppImage) | 148,918,857 B（约 142.0 MiB） | AppImage；需先 `chmod +x`；图形会话未实测 |
+| Linux amd64 | [Gather-0.3.2-linux-amd64.deb](https://github.com/hhxpoint/gather/releases/download/v0.3.2/Gather-0.3.2-linux-amd64.deb) | 115,482,440 B（约 110.1 MiB） | Debian/Ubuntu 包；图形会话未实测 |
+| 全部 | [SHA256SUMS.txt](https://github.com/hhxpoint/gather/releases/download/v0.3.2/SHA256SUMS.txt) | 377 B | 四个安装包的 SHA-256 官方清单 |
 
 | 文件 | SHA-256 |
 | --- | --- |
-| `Gather-Setup-0.3.1.exe` | `6c41b724a4b2df6d1d3654c04056c19d902e2936ca85ad4d129778c6b8cd6158` |
-| `Gather-Portable-0.3.1.exe` | `e8d5ddc755635029b52fbd70ea00f2c6bcc3991382734ea3fb94e257c9906ecd` |
-| `Gather-0.3.1-linux-x86_64.AppImage` | `3695a1993ae88f714d05d7e0388ab0b3dac642c30b5877bb267428c5dd5cd6e3` |
-| `Gather-0.3.1-linux-amd64.deb` | `7c43e4e009dd78c8c9a88715d7abdb495b15ba31da1d5a9bae3ae6345930f743` |
+| `Gather-Setup-0.3.2.exe` | `cedbd39fa0c63fe9abb22aaef64127491e4a796d39909f60272d710d4fa5d668` |
+| `Gather-Portable-0.3.2.exe` | `77701aac3acb8fbf1ad9d791eb6a013f7df3276f6baa53f5ccf56e6fb1859691` |
+| `Gather-0.3.2-linux-x86_64.AppImage` | `d928f29d96785e4c58dfbd7e2aecb7360719eea9a3e02e4017fcb96f2c3d6e3a` |
+| `Gather-0.3.2-linux-amd64.deb` | `f8f89d0cd7ca06daf9787d1979d112ababa6052ec798913bef1d504bc4794e3a` |
 
-本机已实际从该 Release 下载全部四个安装包，执行 `sha256sum -c SHA256SUMS.txt` 四项全部 `OK`（同时与 GitHub API `digest` 一致）。其中 `Gather-Setup-0.3.1.exe`（v0.3.1 发版时）已在本机 `/S` 覆盖安装（`app.asar` 内 `package.json` 版本为 `0.3.1`），并在隔离数据目录下对安装版 `Gather.exe` 跑通真实 IPC 冒烟：界面显示 `0.3.1`，<2ms mtime 窗口内的外部笔记修改被识别并更新索引与全文检索，过期版本写入被拒绝且外部磁盘内容保留，`%APPDATA%\Gather` 全部 83 项文件/目录元数据前后零变化。
-
+本机已实际从该 Release 下载全部四个安装包，执行 `sha256sum -c SHA256SUMS.txt` 四项全部 `OK`（同时与 GitHub API `digest` 一致）。其中 `Gather-Setup-0.3.2.exe` 已在本机 `/S` 覆盖安装（`app.asar` 内 `package.json` 版本为 `0.3.2`，`Gather.exe` ProductVersion `0.3.2.0`，桌面快捷方式指向安装目录），并在隔离数据目录下对安装版 `Gather.exe` 跑通真实 IPC 冒烟：状态栏显示 `v0.3.2`，无 PDF 条目打开显示空状态且 2 秒内 0 次 DOM 变更，一键下载开放获取 PDF 落库（2,215,244 B）并自动加载，分屏右栏存在「对照翻译」按钮，页面脚本错误为空；覆盖安装与冒烟期间 `%APPDATA%\Gather` 内没有任何文件被改动（快照差异全部来自退出程序时 SQLite WAL checkpoint 与 Chromium 缓存回写，用户的 PDF 与笔记文件大小/时间戳不变）。
 安装包**没有代码签名**：Windows SmartScreen 可能提示「未知发布者」，请确认哈希一致后再选「更多信息 → 仍要运行」。下载后先核对校验值：
 
 ```powershell
@@ -234,7 +231,7 @@ sudo apt install ./Gather-0.3.2-linux-amd64.deb
 git clone https://github.com/hhxpoint/gather.git
 cd gather
 
-# 推荐：main 最新修复；想要与 v0.3.1 安装包一致的源码可改为 git checkout v0.3.1
+# 推荐：main 最新修复；想要与 v0.3.2 安装包一致的源码可改为 git checkout v0.3.2
 git checkout main
 
 npm ci

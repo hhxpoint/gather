@@ -473,6 +473,36 @@ docs/images/gather-pdf-export.png   # 952×1348，PDF 第 1 页
 - 「系统代理感知 fetch」只在 `resolveProxy` 判定为代理时启用 Chromium `net.fetch`，本机系统代理为关闭状态，该分支仅由探针验证了 `net.fetch` 可用，未在真实 Clash/PAC 环境下做下载长测；非开放获取（需订阅）的文献只会得到明确的失败原因，不会绕过出版方权限。
 - Linux 实机与 200% 系统缩放下的译文块排版、大文件下载在 50 KB/s 以下链路的表现未走查。
 
+## v0.3.2 发布与安装包核验（2026-12-24）
+
+### 构建与发布（GitHub Actions）
+
+- tag `v0.3.2` 指向提交 `3aee6c8f151c970f58d58f675119364c2caf082a`（`chore(release): bump version to 0.3.2 with mirror translation and reference PDF download`，其前一条 `db9dd29` 为功能提交），7 个 workspace `package.json`、内部依赖与 `package-lock.json` 统一为 `0.3.2`；CLI `VERSION` 与元数据 `User-Agent` 同步为 `0.3.2`。历史 tag `v0.3.1`、`v0.3.0`、`v0.1.0` 与其 Release 资产未移动、未覆盖。
+- 本地 Node `v24.24.0` 发版前检查：`npm run typecheck` 通过；`npm test` 27 文件 252 通过 + 2 跳过（共 254）；`npm run build`（desktop / site / cli）通过；`node packages/cli/dist/cli.js --version` 返回 `0.3.2`。
+- GitHub Actions：`CI` run [`51555456539`](https://github.com/hhxpoint/gather/actions/runs/51555456539)（`main` 分支 `3aee6c8`，ubuntu + windows）与 `Deploy website` run [`51555456675`](https://github.com/hhxpoint/gather/actions/runs/51555456675) 均 `success`；`Release` run [`51555511258`](https://github.com/hhxpoint/gather/actions/runs/51555511258)（tag `v0.3.2`）`build (windows-latest)`、`build (ubuntu-latest)`、`publish release` 三个 job 均 `success`。
+- Release `v0.3.2`（id `495894897`）非 draft、非 prerelease，`target_commitish` 为 `3aee6c8f…`；5 个资产全部 `state=uploaded`。下表 SHA-256 三方一致：GitHub Release 资产 API `digest`、官方 `SHA256SUMS.txt`（377 B，自身 SHA-256 `a5d6a48422ee29f2fc1b6d5029529eccbe760028cbcc72aabe39b9de11a73270`）、本机实下文件 SHA-256。
+
+| 文件 | 精确字节数 | API digest / SHA256SUMS / 本机实算 SHA-256 |
+| --- | --- | --- |
+| `Gather-Setup-0.3.2.exe` | 124,160,825 | `cedbd39fa0c63fe9abb22aaef64127491e4a796d39909f60272d710d4fa5d668` |
+| `Gather-Portable-0.3.2.exe` | 110,412,478 | `77701aac3acb8fbf1ad9d791eb6a013f7df3276f6baa53f5ccf56e6fb1859691` |
+| `Gather-0.3.2-linux-x86_64.AppImage` | 148,918,857 | `d928f29d96785e4c58dfbd7e2aecb7360719eea9a3e02e4017fcb96f2c3d6e3a` |
+| `Gather-0.3.2-linux-amd64.deb` | 115,482,440 | `f8f89d0cd7ca06daf9787d1979d112ababa6052ec798913bef1d504bc4794e3a` |
+
+### 本机实下校验、覆盖安装与隔离冒烟（Windows x64 实机）
+
+- 下载：`curl -fL`（经本机代理）从 `releases/download/v0.3.2/...` 实际下载全部四个安装包与 `SHA256SUMS.txt`，`sha256sum -c SHA256SUMS.txt` 输出四行 `OK`；再逐个与 `gh api repos/.../releases/tags/v0.3.2` 的 `digest` 比对，`ALL_MATCH true`。
+- 安装前：用户的 Gather 正在运行（4 个进程，含截图里的 LIBERO 标签），未代为结束进程；请用户自行从托盘「完全退出」后，`Get-Process -Name Gather` 计数为 `0` 才开始安装。安装前对 `%APPDATA%\Gather` 做了元数据快照（85 项，只读）。
+- 覆盖安装：`D:\TEMP\Temp\gather-032\Gather-Setup-0.3.2.exe /S` 静默安装，退出码 `0`；`%LOCALAPPDATA%\Programs\Gather\resources\app.asar` 内 `package.json` 的 `version` 为 `"0.3.2"`，`Gather.exe` ProductVersion `0.3.2.0`，桌面 `Gather.lnk` 目标指向 `%LOCALAPPDATA%\Programs\Gather\Gather.exe`。
+- 安装版隔离冒烟（对安装路径的 `Gather.exe` 传 `--gather-user-data=<临时目录>`、`--user-data-dir=<临时目录>`、`--remote-debugging-port=<空闲端口>`、`--no-proxy-server`，Playwright `connectOverCDP` 驱动真实 IPC，命令行导入公开的 DDPM arXiv PDF）：
+  - 状态栏显示 `v0.3.2`；文库有 DDPM 行；
+  - 用 `importCandidate(..., { downloadPdf: false })` 建元数据条目 → 打开后显示「这篇文献还没有 PDF」空状态，2 秒内 DOM 子树变更 0 次（修复前约 250 次/秒）；
+  - 点「下载开放获取 PDF」→ 真实下载 arXiv 1706.03762（2,215,244 B）→ `storage='managed'` → 阅读器自动加载出 canvas；
+  - 文库 `Ctrl+Enter` 分屏后右栏存在「对照翻译」按钮；
+  - `pageErrors = []`，冒烟结束后临时目录已删除。
+- 安装后用户数据比对：`%APPDATA%\Gather` 80 项快照与安装前 85 项的差异全部落在用户 **18:13:55 退出程序瞬间**的收尾写入（SQLite 把 2.2 MB WAL checkpoint 进 `gather.sqlite`、`-wal/-shm` 消失、`window-bounds-v2.json` 与 `lockfile` 回写/删除、Chromium GPUCache/DIPS/Session Storage 回写，最后一个文件写于 18:13:55.365）；该时刻之后（安装与两轮隔离冒烟期间）目录内没有任何文件被修改。用户的 PDF（`files/58/5898…pdf`，6,381,830 B，mtime 2026-12-23 11:46）与笔记文件（`notes/a8c70a60-….md`，mtime 2026-12-23 11:50）大小与时间戳不变。
+- 本轮 Release 正文只通过 `gh release edit v0.3.2 --notes-file` 写入说明与哈希表，不重跑 `release.yml`、不覆盖任何资产。
+
 ## 维护
 
 - 每次功能/修复批次更新本文件与 [DEBUG_LOG.md](DEBUG_LOG.md)。
