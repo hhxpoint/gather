@@ -515,6 +515,23 @@ docs/images/gather-pdf-export.png   # 952×1348，PDF 第 1 页
   - `pageErrors = []`。
 - 截图：`docs/images/showcase/fulltext-mirror-entry.png`（开启后实拍，右栏内层工具栏精简后「译 23/26」完整可见）。
 
+### v0.3.3 构建、哈希核验、覆盖安装与安装版冒烟
+
+- 发布提交：tag `v0.3.3` 指向 bump 提交 `9146248874741e8a1020aa30ba94525167c763d6`（前一条功能提交 `b4e5861`）；CI run `51574032825`、Pages run `51574032907`、Release run `51574039676`（windows / ubuntu / publish release 三 job）全部 `success`。历史 tag 与资产未移动、未覆盖。
+- Release `v0.3.3`（id `496017552`）非 draft、非 prerelease，5 个资产 `uploaded`。本机实下全部 4 个安装包与 `SHA256SUMS.txt`，`sha256sum -c` 四行 `OK`，并与 API `digest`、本地 `hashlib.sha256` 三方一致：
+
+| 文件 | 精确字节数 | SHA-256 |
+| --- | --- | --- |
+| `Gather-Setup-0.3.3.exe` | 124,161,201 | `f3d0b835e605099e3c2dbef286948ba64f2bcab85279d810fb772ed490d0b848` |
+| `Gather-Portable-0.3.3.exe` | 110,413,405 | `3f722080f1071395ecaa1cca60452600cdef3038f803a8b8f178a23905f68763` |
+| `Gather-0.3.3-linux-x86_64.AppImage` | 148,918,871 | `fb6980a38f9acd7de4b3305bb3e36ede4c4bddb76676b2ef68d31626a216efd9` |
+| `Gather-0.3.3-linux-amd64.deb` | 115,484,908 | `a5c5c892bb34f073eb870ae48ab804384971b96978ec984350c1efd271922b9a` |
+
+- 覆盖安装：安装前确认 `Gather` 进程数为 `0`（用户已自行退出，未代杀任何进程）；`/S` 静默安装退出码 `0`，`Gather.exe` ProductVersion `0.3.3.0`，`app.asar` 内 `version` 为 `0.3.3`。
+- 安装版隔离冒烟（对安装路径 `Gather.exe` 传隔离 `--gather-user-data` 等临时参数）：状态栏 `v0.3.3`，工具栏按钮「全文对照翻译」点击后 `.reader-pane.side[data-mirror-split="1"]` 出现、右栏 `aria-pressed="true"`、同步滚动勾选；右侧「翻译」面板卡片按钮显示「退出全文对照翻译」并可干净退出分屏；`pageErrors = []`，结果 `pass: true`。
+- 用户数据保护：安装前、安装后、冒烟后三次 `%APPDATA%\Gather` 文件元数据快照（各 51 个文件条目）两两比对差异均为 **0**。
+- Release 正文仅通过 `gh release edit v0.3.3 --notes-file` 更新文字。
+
 ## 维护
 
 - 每次功能/修复批次更新本文件与 [DEBUG_LOG.md](DEBUG_LOG.md)。
