@@ -576,6 +576,7 @@ function createAppWindow(init: InitialOpenPayload = { paperIds: [] }, opts: { in
     },
   });
 
+  win.webContents.setVisualZoomLevelLimits(1, 1);
   const wcId = win.webContents.id;
   windows.set(wcId, win);
   if (opts.initial || primaryWindowId === null) {

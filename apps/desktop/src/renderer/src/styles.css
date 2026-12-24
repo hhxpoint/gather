@@ -948,11 +948,29 @@ mark {
 }
 .reader-pane:last-child { border-right: 0; }
 .reader-pane.side {
-  flex: 0 0 46%;
-  min-width: 340px;
+  flex: 0 0 50%;
+  min-width: 220px;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+.split-divider {
+  flex: 0 0 7px;
+  width: 7px;
+  cursor: col-resize;
+  background: var(--bg-base);
+  border-left: 1px solid var(--border);
+  touch-action: none;
+}
+.split-divider:hover, .split-divider.dragging {
+  background: rgba(43, 92, 79, 0.22);
+}
+.reader-view[data-split-dragging="1"] {
+  user-select: none;
+  cursor: col-resize;
+}
+.reader-view[data-split-dragging="1"] .pdf-scroll {
+  pointer-events: none;
 }
 /* The inner pane must stay inside the wrapper so its .pdf-scroll is the scroller (scroll sync relies on it). */
 .reader-pane.side > .reader-pane {

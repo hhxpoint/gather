@@ -656,7 +656,7 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
     const boxes: PageBox[] = [];
     const contentW = Math.max(320, containerWidth - PAD * 2);
     if (layout === 'two-page') {
-      const halfW = Math.min(Math.max(...pageSizes.map(s => s.w)) * zoom, (contentW - GAP) / 2);
+      const halfW = Math.max(...pageSizes.map(s => s.w)) * zoom;
       let top = PAD;
       for (let i = 0; i < pageSizes.length; i += 2) {
         const a = pageSizes[i];
@@ -674,7 +674,7 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
     }
     let top = PAD;
     for (let i = 0; i < pageSizes.length; i++) {
-      const w = Math.min(pageSizes[i].w * zoom, contentW);
+      const w = pageSizes[i].w * zoom;
       const h = (pageSizes[i].h / pageSizes[i].w) * w;
       boxes.push({ pageIndex: i, top, left: PAD + Math.max(0, (contentW - w) / 2), width: w, height: h });
       top += h + GAP;
@@ -686,6 +686,9 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
     ? layoutBoxes[layoutBoxes.length - 1].top + layoutBoxes[layoutBoxes.length - 1].height + PAD
     : 0;
   const contentWidth = Math.max(320, containerWidth - PAD * 2);
+  const pagesWidth = layoutBoxes.length > 0
+    ? Math.max(...layoutBoxes.map(b => b.left + b.width)) + PAD
+    : contentWidth + PAD * 2;
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -718,9 +721,29 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
     return { pageIndex: idx, offsetRatio: box.height > 0 ? Math.min(1, Math.max(0, (offsetPx - box.top) / box.height)) : 0 };
   }, [layoutBoxes]);
 
+  const layoutBoxesRef = useRef(layoutBoxes);
+  layoutBoxesRef.current = layoutBoxes;
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const onSyncZoomRef = useRef(props.onSyncZoom);
+  onSyncZoomRef.current = props.onSyncZoom;
+  const zoomAnchorRef = useRef<{ pageIndex: number; fx: number; fy: number; offsetX: number; offsetY: number } | null>(null);
+
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el || layoutBoxes.length === 0) return;
+    const zAnchor = zoomAnchorRef.current;
+    if (zAnchor) {
+      const box = layoutBoxes[Math.min(zAnchor.pageIndex, layoutBoxes.length - 1)];
+      el.scrollLeft = box.left + zAnchor.fx * box.width - zAnchor.offsetX;
+      el.scrollTop = box.top + zAnchor.fy * box.height - zAnchor.offsetY;
+      zoomAnchorRef.current = null;
+      anchorRef.current = {
+        pageIndex: box.pageIndex,
+        offsetRatio: Math.min(1, Math.max(0, (el.scrollTop + el.clientHeight * 0.3 - box.top) / Math.max(1, box.height))),
+      };
+      return;
+    }
     const pending = pendingScrollRef.current;
     const anchor = anchorRef.current;
     if (pending) {
@@ -779,13 +802,45 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
     anchorRef.current = { pageIndex: clamped, offsetRatio: ratio };
   }, [layoutBoxes]);
 
-  const setZoom = useCallback((next: number): void => {
+  const captureZoomAnchor = useCallback((clientX?: number, clientY?: number): void => {
     const el = scrollRef.current;
-    if (el) anchorRef.current = anchorAtOffset(el.scrollTop + el.clientHeight * 0.3) ?? anchorRef.current;
+    const boxes = layoutBoxesRef.current;
+    if (!el || boxes.length === 0) return;
+    const rect = el.getBoundingClientRect();
+    const offsetX = (clientX ?? rect.left + rect.width / 2) - rect.left;
+    const offsetY = (clientY ?? rect.top + rect.height * 0.35) - rect.top;
+    const contentX = el.scrollLeft + offsetX;
+    const contentY = el.scrollTop + offsetY;
+    let box = boxes[0];
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
+      if (contentY < b.top) { box = boxes[Math.max(0, i - 1)]; break; }
+      box = b;
+      if (contentY <= b.top + b.height) break;
+    }
+    zoomAnchorRef.current = {
+      pageIndex: box.pageIndex,
+      fx: box.width > 0 ? (contentX - box.left) / box.width : 0.5,
+      fy: box.height > 0 ? (contentY - box.top) / box.height : 0.5,
+      offsetX,
+      offsetY,
+    };
+  }, []);
+
+  /* Local zoom never calls onSyncZoom — otherwise two synced panes recurse into each other. */
+  const applyLocalZoom = useCallback((next: number, clientX?: number, clientY?: number): number => {
     const clamped = Math.min(5, Math.max(0.25, next));
+    if (Math.abs(clamped - zoomRef.current) < 0.0005) return zoomRef.current;
+    captureZoomAnchor(clientX, clientY);
+    zoomRef.current = clamped;
     setZoomState(clamped);
+    return clamped;
+  }, [captureZoomAnchor]);
+
+  const setZoom = useCallback((next: number): void => {
+    const clamped = applyLocalZoom(next);
     props.onSyncZoom?.(clamped);
-  }, [anchorAtOffset, props]);
+  }, [applyLocalZoom, props]);
 
   const fitWidth = useCallback(() => {
     if (!pageSizes || pageSizes.length === 0) return;
@@ -817,28 +872,44 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
       if (!el) return;
       el.scrollTop = ratio * Math.max(0, el.scrollHeight - el.clientHeight);
     },
-    getZoom: () => zoom,
-    applyZoom: z => setZoom(z),
-  }), [scrollContainer, setZoom, zoom]);
+    getZoom: () => zoomRef.current,
+    applyZoom: z => { applyLocalZoom(z); },
+  }), [scrollContainer, applyLocalZoom]);
 
+  /* Trackpad pinch arrives as ctrlKey wheel with many small fractional deltaY; coalesce per frame and scale continuously. */
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
+    let accDy = 0;
+    let clientX = 0;
+    let clientY = 0;
+    let raf = 0;
+    const flush = (): void => {
+      raf = 0;
+      const raw = accDy;
+      accDy = 0;
+      if (!raw) return;
+      const dy = Math.max(-240, Math.min(240, raw));
+      const factor = Math.exp(-dy * 0.0022);
+      const next = applyLocalZoom(zoomRef.current * factor, clientX, clientY);
+      onSyncZoomRef.current?.(next);
+    };
     const onWheel = (e: WheelEvent): void => {
-      if (!e.ctrlKey) return;
+      if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
-      const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
-      const rect = el.getBoundingClientRect();
-      const cursorRatio = (e.clientY - rect.top) / Math.max(1, el.clientHeight);
-      anchorRef.current = anchorAtOffset(el.scrollTop + cursorRatio * el.clientHeight) ?? anchorRef.current;
-      const next = Math.min(5, Math.max(0.25, zoom * factor));
-      setZoomState(next);
-      props.onSyncZoom?.(next);
+      e.stopPropagation();
+      const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 800 : 1;
+      accDy += e.deltaY * unit;
+      clientX = e.clientX;
+      clientY = e.clientY;
+      if (!raf) raf = requestAnimationFrame(flush);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [anchorAtOffset, props, zoom, pageSizes !== null]);
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [applyLocalZoom, pageSizes !== null]);
 
   /* ================= links ================= */
 
@@ -1336,7 +1407,7 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
           <>
             <span style={{ width: 8 }} />
             <button className="icon-btn" title="缩小" onClick={() => setZoom(zoom / 1.2)}><Minus size={16} strokeWidth={1.5} /></button>
-            <span className="page-total tabular" style={{ minWidth: 44, textAlign: 'center' }}>{Math.round(zoom * 100)}%</span>
+            <span className="page-total tabular" data-zoom-label={Math.round(zoom * 100)} style={{ minWidth: 44, textAlign: 'center' }}>{Math.round(zoom * 100)}%</span>
             <button className="icon-btn" title="放大" onClick={() => setZoom(zoom * 1.2)}><Plus size={16} strokeWidth={1.5} /></button>
             <button className="icon-btn" title="适宽" onClick={fitWidth}><RectangleHorizontal size={16} strokeWidth={1.5} /></button>
             <span style={{ width: 8 }} />
@@ -1498,7 +1569,7 @@ export const ReaderPane = forwardRef<ReaderPaneHandle, ReaderPaneProps>(function
             {pageSizes === null ? (
               <div className="empty-state"><Spinner /> 正在准备页面…</div>
             ) : (
-              <div className="pdf-pages" style={{ position: 'relative', height: totalHeight, width: contentWidth + PAD * 2 }}>
+              <div className="pdf-pages" style={{ position: 'relative', height: totalHeight, width: pagesWidth }}>
                 {layoutBoxes.map(box => (
                   <div key={box.pageIndex} style={{ position: 'absolute', left: box.left, top: box.top }}>
                     <PdfPageView
