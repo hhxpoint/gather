@@ -407,6 +407,39 @@ docs/images/gather-pdf-export.png   # 952×1348，PDF 第 1 页
 - 真实双栏/单栏/含公式表格论文的几何解析效果、500 页 PDF 内存曲线、加密 PDF、带书签 PDF 的大纲跳转。
 - 工作区 2000 文件/深度 8 截断的真实目录与性能。
 
+## v0.3.1 发布与安装包核验（2026-12-24）
+
+### 构建与发布（GitHub Actions）
+
+- tag `v0.3.1` 指向提交 `49a43761e87d746ae7f3324a20fcae6d58063cf3`（`chore(release): bump version to 0.3.1 and prepare literature workbench release`），7 个 workspace `package.json` 与 `package-lock.json` 版本统一为 `0.3.1`，内部依赖同步精确到 `0.3.1`；CLI `const VERSION` 从遗留的 `'0.1.0'` 修正为 `'0.3.1'`。历史 tag `v0.3.0`（`39bceab`）与 `v0.1.0` Release 资产未移动、未覆盖。
+- 本地 Node `v24.24.0` 发版前检查：`npm run typecheck` 通过；`npm test` 25 文件 221 通过 + 2 跳过（共 223）；`npm run build`（desktop / site / cli）通过；`node packages/cli/dist/cli.js doctor --json` 返回 `"gather": "0.3.1"`。
+- GitHub Actions（均 `success`）：
+  - `CI` run [`51498116010`](https://github.com/hhxpoint/gather/actions/runs/51498116010)（`main` 分支 `49a4376`，ubuntu + windows）；
+  - `Deploy website` run [`51498115979`](https://github.com/hhxpoint/gather/actions/runs/51498115979)（`main` 分支 `49a4376`）；
+  - `Release` run [`51498141034`](https://github.com/hhxpoint/gather/actions/runs/51498141034)（tag `v0.3.1`，`windows-latest` 构建 NSIS / portable，`ubuntu-latest` 构建 AppImage / deb，`publish` job 汇总 `dist/*` 并生成 `SHA256SUMS.txt`）。
+- Release `v0.3.1`（id `495563017`）非 draft、非 prerelease，`target_commitish` 为 `49a43761e87d746ae7f3324a20fcae6d58063cf3`；5 个资产全部 `state=uploaded`。下表 SHA-256 同时满足三方一致：GitHub Release 资产 API `digest`、官方 `SHA256SUMS.txt`（377 B，自身 SHA-256 `b025dc2b99f0ed5833673c02755836a79a08df994b700487d6e5ad2d044d458e`）、本机实下文件 SHA-256。
+
+| 文件 | 精确字节数 | API digest / SHA256SUMS / 本机实算 SHA-256 |
+| --- | --- | --- |
+| `Gather-Setup-0.3.1.exe` | 124,155,722 | `6c41b724a4b2df6d1d3654c04056c19d902e2936ca85ad4d129778c6b8cd6158` |
+| `Gather-Portable-0.3.1.exe` | 110,403,914 | `e8d5ddc755635029b52fbd70ea00f2c6bcc3991382734ea3fb94e257c9906ecd` |
+| `Gather-0.3.1-linux-x86_64.AppImage` | 148,890,154 | `3695a1993ae88f714d05d7e0388ab0b3dac642c30b5877bb267428c5dd5cd6e3` |
+| `Gather-0.3.1-linux-amd64.deb` | 115,469,296 | `7c43e4e009dd78c8c9a88715d7abdb495b15ba31da1d5a9bae3ae6345930f743` |
+
+### 本机实下校验、覆盖安装与隔离冒烟（Windows x64 实机）
+
+- 下载：通过 `curl -fL` 从 `releases/download/v0.3.1/...` 实际下载全部四个安装包到本机临时目录（不经 GitHub 网页手点），在该目录执行 `sha256sum -c SHA256SUMS.txt`，输出四行 `OK`（退出码 0）。
+- 安装前检查：`Get-Process -Name Gather` 计数为 `0`；对 `%APPDATA%\Gather` 做全递归元数据快照（相对路径 + 文件大小 + mtimeMs，共 83 项，只读元数据不读内容）。
+- 覆盖安装：以 `Gather-Setup-0.3.1.exe /S` 静默安装，退出码 `0`；安装目录 `%LOCALAPPDATA%\Programs\Gather\resources\app.asar` 更新（mtime `2026-12-24T03:13:40Z`），用 `@electron/asar` 读出包内 `package.json` 的 `version` 为 `"0.3.1"`；桌面快捷方式 `Gather.lnk` 存在且目标精确指向 `%LOCALAPPDATA%\Programs\Gather\Gather.exe`。
+- 安装后 AppData 比对：安装完成后的 `%APPDATA%\Gather` 83 项元数据快照与安装前逐字节相等。
+- 安装版隔离冒烟（对安装路径的 `Gather.exe` 传 `--gather-user-data=<临时目录>`、`--user-data-dir=<临时目录>`、`--remote-debugging-port=<空闲端口>`、`--no-proxy-server`，Playwright `connectOverCDP` 驱动真实 IPC）：
+  - 界面文本包含 `0.3.1`，页面脚本错误 `pageErrors = []`；
+  - 建隔离文献并保存笔记（`noteVersion=2`），外部改写笔记文件后用 `utimesSync` 把 mtime 差压到 `0.233ms`（<2ms）：`notes.read` 返回 `noteVersion=3`、包含外部新文本，全文搜索（`scope: 'notes'`）命中 `1`；
+  - 第二次外部写入 mtime 差 `1ms`（<2ms）后，用旧 `noteVersion=2` 调用 `notes.write` 被拒绝，错误消息为「这篇笔记已在另一个窗口或外部编辑器（如 Obsidian）中修改。」（Electron IPC 序列化不保留自定义 `err.code`，按 message 判定）；
+  - 最终 `noteVersion=4`，磁盘文件保留外部第二次写入内容、不含陈旧窗口覆盖内容；
+  - 冒烟结束后临时目录已删除，再次比对 `%APPDATA%\Gather` 83 项元数据仍与安装前完全一致，`Get-Process -Name Gather` 计数回到 `0`。
+- Release 正文后续仅通过 `gh release edit v0.3.1 --notes-file` 更新文字（补充精确大小/哈希表），不重跑 `release.yml`、不覆盖任何安装包资产，因此上述 SHA-256 在正文更新后保持不变。
+
 ## 维护
 
 - 每次功能/修复批次更新本文件与 [DEBUG_LOG.md](DEBUG_LOG.md)。

@@ -179,29 +179,38 @@ AI 设置与 Key 保护：设置页内置 **DeepSeek、OpenAI、SiliconFlow、Mo
 
 下面是 **v0.3.1** 公开安装包，包含本文展示的文献库、PDF 阅读、批注笔记与 AI 伴读全部能力。历史 `v0.1.0` 纯写作版仍在 [v0.1.0 Release](https://github.com/hhxpoint/gather/releases/tag/v0.1.0) 备查。二进制只放在 GitHub Releases，不进入 Pages 或 npm。
 
-GitHub [v0.3.1 正式版页面](https://github.com/hhxpoint/gather/releases/tag/v0.3.1) · 精确文件大小与 SHA-256 见同 Release 的 [`SHA256SUMS.txt`](https://github.com/hhxpoint/gather/releases/download/v0.3.1/SHA256SUMS.txt)（本分支 `main` README 本节同步附完整数值表）。
+GitHub [v0.3.1 正式版页面](https://github.com/hhxpoint/gather/releases/tag/v0.3.1) · 官方清单 [`SHA256SUMS.txt`](https://github.com/hhxpoint/gather/releases/download/v0.3.1/SHA256SUMS.txt)。下列大小与 SHA-256 已与 Release 资产 API 的 `size`/`digest` 及 `SHA256SUMS.txt` 交叉核对一致（构建自 tag `v0.3.1`，提交 `49a4376`）。
 
-| 平台 | 文件 | 说明 |
-| --- | --- | --- |
-| Windows x64 | [Gather-Setup-0.3.1.exe](https://github.com/hhxpoint/gather/releases/download/v0.3.1/Gather-Setup-0.3.1.exe) | NSIS 安装版（推荐），可选安装目录，创建开始菜单/桌面快捷方式 |
-| Windows x64 | [Gather-Portable-0.3.1.exe](https://github.com/hhxpoint/gather/releases/download/v0.3.1/Gather-Portable-0.3.1.exe) | 便携版，单文件直接运行 |
-| Linux x86_64 | Release 页 `Gather-*-linux-*.AppImage`（见资产列表） | AppImage；需先 `chmod +x`；图形会话未实测 |
-| Linux amd64 | Release 页 `Gather-*.deb`（见资产列表） | Debian/Ubuntu 包；图形会话未实测 |
-| 全部 | [SHA256SUMS.txt](https://github.com/hhxpoint/gather/releases/download/v0.3.1/SHA256SUMS.txt) | 四个安装包的 SHA-256 官方清单 |
+| 平台 | 文件 | 大小 | 说明 |
+| --- | --- | --- | --- |
+| Windows x64 | [Gather-Setup-0.3.1.exe](https://github.com/hhxpoint/gather/releases/download/v0.3.1/Gather-Setup-0.3.1.exe) | 124,155,722 B（约 118.4 MiB） | NSIS 安装版（推荐），可选安装目录，创建开始菜单/桌面快捷方式 |
+| Windows x64 | [Gather-Portable-0.3.1.exe](https://github.com/hhxpoint/gather/releases/download/v0.3.1/Gather-Portable-0.3.1.exe) | 110,403,914 B（约 105.3 MiB） | 便携版，单文件直接运行 |
+| Linux x86_64 | [Gather-0.3.1-linux-x86_64.AppImage](https://github.com/hhxpoint/gather/releases/download/v0.3.1/Gather-0.3.1-linux-x86_64.AppImage) | 148,890,154 B（约 142.0 MiB） | AppImage；需先 `chmod +x`；图形会话未实测 |
+| Linux amd64 | [Gather-0.3.1-linux-amd64.deb](https://github.com/hhxpoint/gather/releases/download/v0.3.1/Gather-0.3.1-linux-amd64.deb) | 115,469,296 B（约 110.1 MiB） | Debian/Ubuntu 包；图形会话未实测 |
+| 全部 | [SHA256SUMS.txt](https://github.com/hhxpoint/gather/releases/download/v0.3.1/SHA256SUMS.txt) | 377 B | 四个安装包的 SHA-256 官方清单 |
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `Gather-Setup-0.3.1.exe` | `6c41b724a4b2df6d1d3654c04056c19d902e2936ca85ad4d129778c6b8cd6158` |
+| `Gather-Portable-0.3.1.exe` | `e8d5ddc755635029b52fbd70ea00f2c6bcc3991382734ea3fb94e257c9906ecd` |
+| `Gather-0.3.1-linux-x86_64.AppImage` | `3695a1993ae88f714d05d7e0388ab0b3dac642c30b5877bb267428c5dd5cd6e3` |
+| `Gather-0.3.1-linux-amd64.deb` | `7c43e4e009dd78c8c9a88715d7abdb495b15ba31da1d5a9bae3ae6345930f743` |
+
+本机已实际从该 Release 下载全部四个安装包，执行 `sha256sum -c SHA256SUMS.txt` 四项全部 `OK`（同时与 GitHub API `digest` 一致）。其中 `Gather-Setup-0.3.1.exe` 已在本机 `/S` 覆盖安装（`app.asar` 内 `package.json` 版本为 `0.3.1`），并在隔离数据目录下对安装版 `Gather.exe` 跑通真实 IPC 冒烟：界面显示 `0.3.1`，<2ms mtime 窗口内的外部笔记修改被识别并更新索引与全文检索，过期版本写入被拒绝且外部磁盘内容保留，`%APPDATA%\Gather` 全部 83 项文件/目录元数据前后零变化。
 
 安装包**没有代码签名**：Windows SmartScreen 可能提示「未知发布者」，请确认哈希一致后再选「更多信息 → 仍要运行」。下载后先核对校验值：
 
 ```powershell
-# Windows PowerShell（把输出与 SHA256SUMS.txt 对比）
+# Windows PowerShell（把输出与上表或 SHA256SUMS.txt 对比）
 Get-FileHash .\Gather-Setup-0.3.1.exe -Algorithm SHA256
 ```
 
 ```bash
 # Linux：把 SHA256SUMS.txt 与安装包放在同一目录
 sha256sum -c SHA256SUMS.txt
-chmod +x Gather-*-linux-*.AppImage
+chmod +x Gather-0.3.1-linux-x86_64.AppImage
 # 或用 deb：
-sudo apt install ./Gather-*-linux-*.deb
+sudo apt install ./Gather-0.3.1-linux-amd64.deb
 ```
 
 ## 从源码构建与运行
@@ -306,7 +315,7 @@ gather/
 ├─ docs/
 │  ├─ adr/                     21 篇架构决策记录（0001–0013 写作底座，0014–0016 阅读器解析，0017–0021 文献工作台）
 │  ├─ images/                  0.1.0 真实截图
-│  │  └─ showcase/             本页 0.3.0 高清实拍与深/浅 SVG 横幅
+│  │  └─ showcase/             本页 0.3.x 高清实拍与深/浅 SVG 横幅
 │  ├─ QUICKSTART.md / VERIFICATION.md / DEBUG_LOG.md / PLAYBOOK.md / ROADMAP.md
 ├─ .github/workflows/          ci.yml（双平台 CI）、pages.yml（项目站部署）、release.yml（仅 v* tag 触发）
 └─ package.json                npm workspaces（version 0.3.1）

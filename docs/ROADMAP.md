@@ -19,7 +19,7 @@ Gather 0.3.1 在 0.2 论文阅读器与 0.3.0 文献工作台之上，包含截�
 
 - 解析为几何启发式，尚未接入 GROBID/CERMINE 级别的语义模型，公式/表格/图片未结构化；
 - AI 问答需自配 API Key / Ollama；无内置模型，未配置 Key 时只提供本地规则速览（明确标注非大模型生成）；联网补全、OA 下载与真实云端大模型端点未做长时稳定性压测；
-- v0.3.1 由 GitHub Actions `release.yml` 在同一 tag 提交上构建 Windows NSIS/便携版与 Linux AppImage/deb 并统一生成 `SHA256SUMS.txt`；本机已实测 Windows 安装版，Linux 包尚未在 Linux 图形会话实机验收；
+- v0.3.1 由 GitHub Actions `release.yml` 在同一 tag 提交上构建 Windows NSIS/便携版与 Linux AppImage/deb 并统一生成 `SHA256SUMS.txt`；官方 Release 的 Windows 安装版已在本机核对 SHA-256 后覆盖安装并通过隔离冒烟，Linux 包尚未在 Linux 图形会话实机验收；
 - 划词翻译已用 Edge 引擎实测（含术语表命中与缓存）；「查库 / 已在库中」（`all-fields`）与页内查找已实测；密码 PDF 急救 UI、多窗口并发冲突 UI、IME 长测与 500 页以上长时内存曲线仍在走查；
 - 仍缺安装包代码签名、自动更新、打印专用版式、跨文稿替换、RAG 与 DOCX。
 

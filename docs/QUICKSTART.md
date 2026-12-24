@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | Windows 10/11 x64 | `Gather-Setup-0.3.1.exe` | 安装版（推荐），创建开始菜单/桌面快捷方式 |
 | Windows 10/11 x64 | `Gather-Portable-0.3.1.exe` | 单文件运行，不经过安装器 |
-| Linux x86_64 | `Gather-0.3.1-linux-x86_64.AppImage` | 单文件 AppImage（如文件名后缀不同以 Release 资产列表为准） |
+| Linux x86_64 | `Gather-0.3.1-linux-x86_64.AppImage` | 单文件 AppImage |
 | Debian / Ubuntu amd64 | `Gather-0.3.1-linux-amd64.deb` | 系统包管理器安装 |
 
 下载页：[项目站下载区](https://hhxpoint.github.io/gather/#download) · [GitHub Release](https://github.com/hhxpoint/gather/releases/tag/v0.3.1)
