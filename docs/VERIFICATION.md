@@ -532,6 +532,32 @@ docs/images/gather-pdf-export.png   # 952×1348，PDF 第 1 页
 - 用户数据保护：安装前、安装后、冒烟后三次 `%APPDATA%\Gather` 文件元数据快照（各 51 个文件条目）两两比对差异均为 **0**。
 - Release 正文仅通过 `gh release edit v0.3.3 --notes-file` 更新文字。
 
+## v0.3.4 / v0.3.5 分栏拖拽、捏合缩放与窄栏工具栏实测（Windows 桌面 Electron E2E）
+
+- 脚本：仓库外 `split-pinch-e2e.cjs`、`narrow-toolbar-e2e.cjs`、`installed-smoke-035.cjs`（Playwright `connectOverCDP` 驱动真实 Electron，隔离 `--gather-user-data` 临时目录，导入公开 DDPM arXiv PDF）。
+- v0.3.4 源码 E2E（`split-pinch-e2e-result.json`）：11 项断言全过，`pageErrors = []`：
+  - 分隔条拖动右栏宽 750 → 973.5px，`gather.splitRatio` 落盘 `0.6490`，双击恢复 750px；
+  - 50 个 `deltaY=-4` 的 `ctrlKey` wheel 模拟触摸板捏合：缩放 222% → 344%（非瞬间跳 500%），页宽 1357 → 2107px，出现横向滚动（`scrollW` 2147 > `clientW` 663），光标下内容点横向漂移 0.72px；
+  - 45 个 `deltaY=5` 外推后回落至 210%；开启「同步缩放」后右栏页宽同步变为 1786.5px（与主栏 292% 同绝对倍率一致）且无栈溢出；「适宽」恢复栏宽适配（599 / 663-64px）。
+- 安装 v0.3.4 后的安装版冒烟发现边角问题：默认窗口下主栏约 600px 宽时工具栏按钮向右溢出到右栏下方，点击「退出对照」中心被 `.split-divider` 拦截（记为 [DEBUG_LOG](DEBUG_LOG.md) P3-41）。v0.3.4 已发布且 tag 未动，随后以 v0.3.5 修复。
+- v0.3.5 窄栏源码 E2E（`narrow-toolbar-e2e.cjs`）：视口 1180px、主栏实测 583px 宽，真实鼠标点击主工具栏「全文对照翻译」开启分屏、再次点击同一按钮退出分屏均成功，`closedByToolbarClick: true`，`pass: true`，`pageErrors = []`。
+
+### v0.3.5 构建、哈希核验、覆盖安装与安装版冒烟
+
+- 发布提交：tag `v0.3.5` 指向 bump 提交 `0187da981056d65d177754f8bf047eff9d637749`（前两条功能提交 `9072f02`、`66676bc`）。说明：bump 脚本在改 README 阶段因匹配串未命中中断，tag 内 README/QUICKSTART/ROADMAP 仍写 v0.3.4 字样，版本号 package.json / CLI 均为 0.3.5；文档版本句随后在 `main` 的 `4f198b0` 与哈希同步提交中补齐，tag 未移动。CI run `51581736968`（success）与 Release run `51581738435`（ubuntu / windows / publish release 三 job 全 success）均通过；另一次 main CI `51579687316`（v0.3.4）亦 success。
+- Release `v0.3.5`（id `496069507`）非 draft、非 prerelease。本机实下 4 个安装包与 `SHA256SUMS.txt`（377 B），`sha256sum -c` 四行 `OK`，并与 API `digest`、本地 `hashlib.sha256` 三方一致：
+
+| 文件 | 精确字节数 | SHA-256 |
+| --- | --- | --- |
+| `Gather-Setup-0.3.5.exe` | 124,162,385 | `bbb91c3b881ac5c9c365d86e1204dd5f38c63960cafd446673f12bd8214ffbe7` |
+| `Gather-Portable-0.3.5.exe` | 110,415,274 | `cea3f0e3af2fdc2824cfb035490eff9d8cb240df63ddb189475fd37fa3ae59d6` |
+| `Gather-0.3.5-linux-x86_64.AppImage` | 148,923,066 | `37ca924dc9337bb84792e2f211e52e9ec4abdb7c7b9f837371f961d6f39ff9ab` |
+| `Gather-0.3.5-linux-amd64.deb` | 115,485,952 | `e24e4d4931764dfb0dc8b91d28e225d2fd38cc6845cc6c9a337977712f4d871c` |
+
+- 覆盖安装：v0.3.4 覆盖安装与冒烟后，用户继续使用前从托盘自行退出；v0.3.5 安装前 `Get-Process -Name Gather` 计数为 `0`（未代杀任何进程）。`/S` 静默安装退出码 `0`，`Gather.exe` ProductVersion `0.3.5.0`，`app.asar` 内版本为 `0.3.5`。
+- 安装版隔离冒烟（对安装路径 `Gather.exe` 传隔离 `--gather-user-data` 等临时参数，`installed-smoke-035.cjs`）：状态栏 `v0.3.5`，`versionShown: true`，工具栏「全文对照翻译」自动分屏开启、`aria-pressed="true"`、同步滚动勾选；拖拽分隔条右栏增宽 154px；40 个 `deltaY=-4` 捏合增量使主栏页宽 612 → 870.2px、缩放标签 142%；随后**真实鼠标点击同一工具栏按钮干净退出分屏**（`exitedCleanly: true`）；`pageErrors = []`，最终 `pass: true`。
+- 用户数据保护：安装前、安装后、冒烟后三次 `%APPDATA%\Gather` 文件元数据快照（各 51 个文件条目）两两比对差异均为 **0**。
+- Release 正文仅通过 `gh release edit v0.3.5 --notes-file` 更新文字；历史 tag 与资产未移动、未覆盖。
 ## 维护
 
 - 每次功能/修复批次更新本文件与 [DEBUG_LOG.md](DEBUG_LOG.md)。

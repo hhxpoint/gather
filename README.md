@@ -169,6 +169,7 @@ AI 设置与 Key 保护：设置页内置 **DeepSeek、OpenAI、SiliconFlow、Mo
 | 参考文献查库（`all-fields`） | **已实测跑通** | 修复 SQL 参数计数后，`查库` 正确把库内已有论文标为 `已在库中`；`all-fields` 有独立 SQLite 集成测试 |
 | 页内查找 / 分屏 / 纸张主题 | **已实测跑通** | `multi-head attention` 8 处命中、双论文分屏缩放同步开关、暖黄/羊皮纸/夜间三档纸色均经真实窗口截图核对 |
 | 全文对照翻译一键入口（v0.3.3） | **已实测联网跑通** | 真实 Electron E2E：单页阅读 → 点工具栏「全文对照翻译」→ 自动分屏、右栏自动开启、同步滚动勾选，前页译出 ≥8 块中文；右侧「翻译」面板按钮退出后再开启同样成功；右栏内层工具栏精简后「译 x/y」计数不再被挤出；0 页面错误；截图 `docs/images/showcase/fulltext-mirror-entry.png` |
+| 分栏拖拽与触摸板捏合缩放（v0.3.4 / v0.3.5） | **已实测跑通** | 真实 Electron E2E：分隔条拖动改比例并持久化、双击恢复等宽；模拟触摸板捏合平滑缩放、解除页宽钳制、光标锚点漂移 < 1px、横向滚动可用；同步缩放无递归；窄栏（主栏 583px）工具栏横向滚动后真实鼠标点击开启/退出均成功；安装版冒烟同步通过 |
 | 右栏对照翻译 | **已实测联网跑通** | Playwright 驱动真实 DDPM（25 页）+ CLIP（48 页）arXiv PDF：分屏 → 开启后右栏 123 块全部译出（105 块中文），图表/公式/参考文献原位不动，「6 Conclusion」译文块实测落在解析几何同一位置；同步滚动、关闭恢复原文层、暖黄/夜间底色、0 页面错误；详见 [VERIFICATION](docs/VERIFICATION.md) |
 | 参考文献「入库 → 下载 PDF」与「无 PDF」空状态 | **已实测联网跑通** | 元数据条目打开显示空状态且不再出现重载循环（2 秒 0 次 DOM 变更）；一键下载 arXiv 论文 2.2 MB 落库并自动加载；37.4 MB 的 LIBERO 真实全量下载落库（294 s）；从 DDPM 参考文献点「入库」真实检索 + 下载成功（+1 篇） |
 | `gather doctor --json` / `new` / `export` | **CLI 已验证** | `doctor` 进双平台 CI；`new`（`wx` 拒绝覆盖）与 `export`（仅 HTML）本地验证 |
@@ -186,24 +187,24 @@ AI 设置与 Key 保护：设置页内置 **DeepSeek、OpenAI、SiliconFlow、Mo
 
 下面是 **v0.3.5** 公开安装包，包含本文展示的文献库、PDF 阅读、批注笔记、全文对照翻译一键入口、可拉伸分栏与触摸板捏合缩放、参考文献入库下载与 AI 伴读全部能力。历史 `v0.3.4`、`v0.3.3`、`v0.3.2`、`v0.3.1`、`v0.1.0` 仍在各自的 [Release 页面](https://github.com/hhxpoint/gather/releases) 备查。二进制只放在 GitHub Releases，不进入 Pages 或 npm。
 
-> **v0.3.5 正在发布**：tag `v0.3.5` 已推送、GitHub Actions 构建中；构建完成并本机核验哈希后，本节替换为 v0.3.5 的精确大小与 SHA-256（见 [v0.3.5 Release](https://github.com/hhxpoint/gather/releases/tag/v0.3.5)）。下方表格暂为已核验的 v0.3.4 数值。
+GitHub [v0.3.5 正式版页面](https://github.com/hhxpoint/gather/releases/tag/v0.3.5) · 官方清单 [`SHA256SUMS.txt`](https://github.com/hhxpoint/gather/releases/download/v0.3.5/SHA256SUMS.txt)。下列大小与 SHA-256 已与 Release 资产 API 的 `size`/`digest` 及 `SHA256SUMS.txt` 交叉核对一致（构建自 tag `v0.3.5`，提交 `0187da9`）。
 
 | 平台 | 文件 | 大小 | 说明 |
 | --- | --- | --- | --- |
-| Windows x64 | [Gather-Setup-0.3.3.exe](https://github.com/hhxpoint/gather/releases/download/v0.3.3/Gather-Setup-0.3.3.exe) | 124,161,201 B（约 118.4 MiB） | NSIS 安装版（推荐），可选安装目录，创建开始菜单/桌面快捷方式 |
-| Windows x64 | [Gather-Portable-0.3.3.exe](https://github.com/hhxpoint/gather/releases/download/v0.3.3/Gather-Portable-0.3.3.exe) | 110,413,405 B（约 105.3 MiB） | 便携版，单文件直接运行 |
-| Linux x86_64 | [Gather-0.3.3-linux-x86_64.AppImage](https://github.com/hhxpoint/gather/releases/download/v0.3.3/Gather-0.3.3-linux-x86_64.AppImage) | 148,918,871 B（约 142.0 MiB） | AppImage；需先 `chmod +x`；图形会话未实测 |
-| Linux amd64 | [Gather-0.3.3-linux-amd64.deb](https://github.com/hhxpoint/gather/releases/download/v0.3.3/Gather-0.3.3-linux-amd64.deb) | 115,484,908 B（约 110.1 MiB） | Debian/Ubuntu 包；图形会话未实测 |
-| 全部 | [SHA256SUMS.txt](https://github.com/hhxpoint/gather/releases/download/v0.3.3/SHA256SUMS.txt) | 377 B | 四个安装包的 SHA-256 官方清单 |
+| Windows x64 | [Gather-Setup-0.3.5.exe](https://github.com/hhxpoint/gather/releases/download/v0.3.5/Gather-Setup-0.3.5.exe) | 124,162,385 B（约 118.4 MiB） | NSIS 安装版（推荐），可选安装目录，创建开始菜单/桌面快捷方式 |
+| Windows x64 | [Gather-Portable-0.3.5.exe](https://github.com/hhxpoint/gather/releases/download/v0.3.5/Gather-Portable-0.3.5.exe) | 110,415,274 B（约 105.3 MiB） | 便携版，单文件直接运行 |
+| Linux x86_64 | [Gather-0.3.5-linux-x86_64.AppImage](https://github.com/hhxpoint/gather/releases/download/v0.3.5/Gather-0.3.5-linux-x86_64.AppImage) | 148,923,066 B（约 142.0 MiB） | AppImage；需先 `chmod +x`；图形会话未实测 |
+| Linux amd64 | [Gather-0.3.5-linux-amd64.deb](https://github.com/hhxpoint/gather/releases/download/v0.3.5/Gather-0.3.5-linux-amd64.deb) | 115,485,952 B（约 110.1 MiB） | Debian/Ubuntu 包；图形会话未实测 |
+| 全部 | [SHA256SUMS.txt](https://github.com/hhxpoint/gather/releases/download/v0.3.5/SHA256SUMS.txt) | 377 B | 四个安装包的 SHA-256 官方清单 |
 
 | 文件 | SHA-256 |
 | --- | --- |
-| `Gather-Setup-0.3.3.exe` | `f3d0b835e605099e3c2dbef286948ba64f2bcab85279d810fb772ed490d0b848` |
-| `Gather-Portable-0.3.3.exe` | `3f722080f1071395ecaa1cca60452600cdef3038f803a8b8f178a23905f68763` |
-| `Gather-0.3.3-linux-x86_64.AppImage` | `fb6980a38f9acd7de4b3305bb3e36ede4c4bddb76676b2ef68d31626a216efd9` |
-| `Gather-0.3.3-linux-amd64.deb` | `a5c5c892bb34f073eb870ae48ab804384971b96978ec984350c1efd271922b9a` |
+| `Gather-Setup-0.3.5.exe` | `bbb91c3b881ac5c9c365d86e1204dd5f38c63960cafd446673f12bd8214ffbe7` |
+| `Gather-Portable-0.3.5.exe` | `cea3f0e3af2fdc2824cfb035490eff9d8cb240df63ddb189475fd37fa3ae59d6` |
+| `Gather-0.3.5-linux-x86_64.AppImage` | `37ca924dc9337bb84792e2f211e52e9ec4abdb7c7b9f837371f961d6f39ff9ab` |
+| `Gather-0.3.5-linux-amd64.deb` | `e24e4d4931764dfb0dc8b91d28e225d2fd38cc6845cc6c9a337977712f4d871c` |
 
-本机已从该 Release 实下全部四个安装包并通过 SHA-256 三方核验；Gather-Setup-0.3.3.exe 已在本机覆盖安装（版本 0.3.3），安装版隔离冒烟通过：工具栏「全文对照翻译」一键自动分屏并开启对照与同步滚动，「翻译」面板卡片可正常退出，页面错误为 0，安装与冒烟前后用户数据目录零改动。
+本机已从该 Release 实下全部四个安装包并通过 SHA-256 三方核验；Gather-Setup-0.3.5.exe 已在本机覆盖安装（版本 0.3.5），安装版隔离冒烟通过：工具栏「全文对照翻译」一键自动分屏并开启对照与同步滚动，拖拽分隔条改变右栏宽度，捏合缩放页宽真实变大，窄分栏下真实鼠标点击主工具栏按钮可正常退出分屏，页面错误为 0，安装与冒烟前后用户数据目录零改动。
 安装包**没有代码签名**：Windows SmartScreen 可能提示「未知发布者」，请确认哈希一致后再选「更多信息 → 仍要运行」。下载后先核对校验值：
 
 ```powershell
@@ -354,7 +355,7 @@ gather/
 | --- | --- | --- |
 | 0.1.0 | 本地 Markdown 写作、文件安全、工作区、搜索、阅读、导出、Windows/Linux 安装包 | 已发布（历史版本，未签名） |
 | 0.2.0 | 论文阅读器：pdf.js 渲染、几何结构解析、标注 | 已完成并并入 0.3.x |
-| 0.3.4 | 分栏分隔条自由拖拽调比例、触摸板双指捏合平滑缩放（光标锚点 + 解除页宽钳制 + 同步防递归） | **构建中（tag 已推送）** |
+| 0.3.4 | 分栏分隔条自由拖拽调比例、触摸板双指捏合平滑缩放（光标锚点 + 解除页宽钳制 + 同步防递归） | **已发布到 GitHub Releases**（未签名、无自动更新） |
 | 0.3.3 | 「全文对照翻译」工具栏与翻译面板一键入口（自动同篇分屏 + 开启对照 + 同步滚动），右栏文字按钮与精简工具栏 | **已发布到 GitHub Releases**（未签名、无自动更新） |
 | 0.3.2 | 分屏右栏对照翻译、参考文献入库自动下载开放获取 PDF、「无 PDF」空状态与补下/关联、下载进度与停滞判停；修复无 PDF 条目无限重载、窄栏画布错位、侧栏同步滚动、Edge `from=auto` 400 | **已发布到 GitHub Releases**（未签名、无自动更新） |
 | 0.3.1 | 文献工作台：SQLite 文献库、多窗口、流式 PDF 协议、批注/笔记/翻译/AI、三栏文库 + 验收修复 | **已发布到 GitHub Releases**（未签名、无自动更新） |
