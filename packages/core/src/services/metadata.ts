@@ -47,7 +47,7 @@ export interface CachedLookupResult {
 }
 
 const METADATA_TTL_MS = 30 * 24 * 3600 * 1000;
-const USER_AGENT = 'Gather/0.3.2 (https://github.com/hhxpoint/gather)';
+const USER_AGENT = 'Gather/0.3.3 (https://github.com/hhxpoint/gather)';
 const defaultSleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 function ua(extra: Record<string, string> = {}): Record<string, string> {

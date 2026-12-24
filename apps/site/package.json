@@ -1,6 +1,6 @@
 {
   "name": "@gather/site",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "private": true,
   "type": "module",
   "description": "Project website for Gather, the local-first literature reading and reference workspace.",
