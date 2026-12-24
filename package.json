@@ -1,6 +1,6 @@
 {
   "name": "gather",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "Gather, a local-first literature reading and reference workspace with a streaming PDF reader, annotations, linked notes, translation, AI companion and safe Markdown writing.",
