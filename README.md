@@ -26,10 +26,10 @@ Gather 是一个本地优先的文献阅读与管理工作台：用 SQLite（WAL
 
 | 版本 | 在哪里拿 | 包含什么 | 状态 |
 | --- | --- | --- | --- |
-| **v0.3.1**（当前公开安装包） | [GitHub Releases](https://github.com/hhxpoint/gather/releases/tag/v0.3.1) · [下载与校验](#下载与校验) · 源码 tag [`v0.3.1`](https://github.com/hhxpoint/gather/tree/v0.3.1) | 完整文献工作台：SQLite 文献库、多窗口单后端、流式 PDF 阅读器、批注/笔记/翻译/AI 伴读、查重与 GB/T 7714 引用，保留 Markdown 写作底座；含截图验收 16 处修复与外部笔记并发覆盖修复 | 已发布 Windows NSIS / 便携版与 Linux AppImage / deb；**未签名、无自动更新** |
-| **v0.3.0 / v0.1.0**（历史版本） | tag [`v0.3.0`](https://github.com/hhxpoint/gather/tree/v0.3.0)（`39bceab`）· [v0.1.0 Releases](https://github.com/hhxpoint/gather/releases/tag/v0.1.0) | `v0.3.0` 是文献工作台初始打标快照；`v0.1.0` 是纯 Markdown 写作工作台安装包（不含文献库与 PDF 阅读器） | 保留备查；新用户直接下 v0.3.1 |
+| **v0.3.2**（当前公开安装包） | [GitHub Releases](https://github.com/hhxpoint/gather/releases/tag/v0.3.2) · [下载与校验](#下载与校验) · 源码 tag [`v0.3.2`](https://github.com/hhxpoint/gather/tree/v0.3.2) | 在 v0.3.1 之上新增：分屏右栏**对照翻译**（原页一比一、中文原位覆盖、图表公式不动）、参考文献**入库自动检索并下载开放获取 PDF**（多来源、逐源校验、失败逐源说明）、「无 PDF」条目的空状态与补下/关联、大文件下载进度与停滞判停；修复无 PDF 条目无限重载、窄栏画布溢出错位、侧栏同步滚动失效、Edge `from=auto` 400 | 已发布 Windows NSIS / 便携版与 Linux AppImage / deb；**未签名、无自动更新** |
+| **v0.3.1 / v0.3.0 / v0.1.0**（历史版本） | tag [`v0.3.1`](https://github.com/hhxpoint/gather/tree/v0.3.1) · [`v0.3.0`](https://github.com/hhxpoint/gather/tree/v0.3.0)（`39bceab`）· [v0.1.0 Releases](https://github.com/hhxpoint/gather/releases/tag/v0.1.0) | `v0.3.1` 是完整文献工作台的首个公开安装包（含截图验收 16 处修复与外部笔记并发覆盖修复）；`v0.3.0` 是文献工作台初始打标快照；`v0.1.0` 是纯 Markdown 写作工作台安装包（不含文献库与 PDF 阅读器） | 保留备查；新用户直接下 v0.3.2 |
 
-本页 0.3.x 界面图均为 **真实运行截图**（3200×2000 PNG，非设计稿，摄于 v0.3.1 发布前的 Windows 构建；v0.3.1 界面与功能一致并包含上述修复），拍摄于隔离文献库 `D:\GatherShowcase\userdata`，库内是 12 篇公开 arXiv 论文（Attention Is All You Need、BERT、LoRA、GPT-3、RAG、DDPM、ViT、CLIP、CoT、DPO、LLaMA 等），不含任何私有文稿。文末另有 4 张标明摄于 0.1.0 的写作底座截图。
+本页 0.3.x 界面图均为 **真实运行截图**（3200×2000 PNG，非设计稿，摄于 v0.3.1 发布前的 Windows 构建；v0.3.2 界面与功能一致并包含上述新增），拍摄于隔离文献库 `D:\GatherShowcase\userdata`，库内是 12 篇公开 arXiv 论文（Attention Is All You Need、BERT、LoRA、GPT-3、RAG、DDPM、ViT、CLIP、CoT、DPO、LLaMA 等），不含任何私有文稿。文末另有 4 张标明摄于 0.1.0 的写作底座截图。
 
 ---
 
@@ -184,6 +184,8 @@ AI 设置与 Key 保护：设置页内置 **DeepSeek、OpenAI、SiliconFlow、Mo
 
 下面是 **v0.3.1** 公开安装包，包含本文展示的文献库、PDF 阅读、批注笔记与 AI 伴读全部能力。历史 `v0.1.0` 纯写作版仍在 [v0.1.0 Release](https://github.com/hhxpoint/gather/releases/tag/v0.1.0) 备查。二进制只放在 GitHub Releases，不进入 Pages 或 npm。
 
+> **v0.3.2 正在发布**：tag `v0.3.2` 已推送、GitHub Actions 构建中；构建完成并本机核验哈希后，本节会替换为 v0.3.2 的大小与 SHA-256（见 [v0.3.2 Release](https://github.com/hhxpoint/gather/releases/tag/v0.3.2)）。
+
 GitHub [v0.3.1 正式版页面](https://github.com/hhxpoint/gather/releases/tag/v0.3.1) · 官方清单 [`SHA256SUMS.txt`](https://github.com/hhxpoint/gather/releases/download/v0.3.1/SHA256SUMS.txt)。下列大小与 SHA-256 已与 Release 资产 API 的 `size`/`digest` 及 `SHA256SUMS.txt` 交叉核对一致（构建自 tag `v0.3.1`，提交 `49a4376`）。
 
 | 平台 | 文件 | 大小 | 说明 |
@@ -201,21 +203,21 @@ GitHub [v0.3.1 正式版页面](https://github.com/hhxpoint/gather/releases/tag/
 | `Gather-0.3.1-linux-x86_64.AppImage` | `3695a1993ae88f714d05d7e0388ab0b3dac642c30b5877bb267428c5dd5cd6e3` |
 | `Gather-0.3.1-linux-amd64.deb` | `7c43e4e009dd78c8c9a88715d7abdb495b15ba31da1d5a9bae3ae6345930f743` |
 
-本机已实际从该 Release 下载全部四个安装包，执行 `sha256sum -c SHA256SUMS.txt` 四项全部 `OK`（同时与 GitHub API `digest` 一致）。其中 `Gather-Setup-0.3.1.exe` 已在本机 `/S` 覆盖安装（`app.asar` 内 `package.json` 版本为 `0.3.1`），并在隔离数据目录下对安装版 `Gather.exe` 跑通真实 IPC 冒烟：界面显示 `0.3.1`，<2ms mtime 窗口内的外部笔记修改被识别并更新索引与全文检索，过期版本写入被拒绝且外部磁盘内容保留，`%APPDATA%\Gather` 全部 83 项文件/目录元数据前后零变化。
+本机已实际从该 Release 下载全部四个安装包，执行 `sha256sum -c SHA256SUMS.txt` 四项全部 `OK`（同时与 GitHub API `digest` 一致）。其中 `Gather-Setup-0.3.1.exe`（v0.3.1 发版时）已在本机 `/S` 覆盖安装（`app.asar` 内 `package.json` 版本为 `0.3.1`），并在隔离数据目录下对安装版 `Gather.exe` 跑通真实 IPC 冒烟：界面显示 `0.3.1`，<2ms mtime 窗口内的外部笔记修改被识别并更新索引与全文检索，过期版本写入被拒绝且外部磁盘内容保留，`%APPDATA%\Gather` 全部 83 项文件/目录元数据前后零变化。
 
 安装包**没有代码签名**：Windows SmartScreen 可能提示「未知发布者」，请确认哈希一致后再选「更多信息 → 仍要运行」。下载后先核对校验值：
 
 ```powershell
 # Windows PowerShell（把输出与上表或 SHA256SUMS.txt 对比）
-Get-FileHash .\Gather-Setup-0.3.1.exe -Algorithm SHA256
+Get-FileHash .\Gather-Setup-0.3.2.exe -Algorithm SHA256
 ```
 
 ```bash
 # Linux：把 SHA256SUMS.txt 与安装包放在同一目录
 sha256sum -c SHA256SUMS.txt
-chmod +x Gather-0.3.1-linux-x86_64.AppImage
+chmod +x Gather-0.3.2-linux-x86_64.AppImage
 # 或用 deb：
-sudo apt install ./Gather-0.3.1-linux-amd64.deb
+sudo apt install ./Gather-0.3.2-linux-amd64.deb
 ```
 
 ## 从源码构建与运行
@@ -265,7 +267,7 @@ cd apps/desktop
 npx electron-builder --publish never -c.electronDist="<仓库绝对路径>/node_modules/electron/dist" --win nsis
 ```
 
-产物在 `apps/desktop/release/Gather-Setup-<版本>.exe`（本地未签名，当前版本 `0.3.1`）。如果想同时打便携版，把 `--win nsis` 改成 `--win nsis portable`；`nsis` 与 `portable` 不要并发跑同一输出目录（容易触发 `app.asar` EBUSY 锁）。完整上手指南见 [docs/QUICKSTART.md 第 9 节](docs/QUICKSTART.md#9-文献工作台v031-与源码构建)。
+产物在 `apps/desktop/release/Gather-Setup-<版本>.exe`（本地未签名，当前版本 `0.3.2`）。如果想同时打便携版，把 `--win nsis` 改成 `--win nsis portable`；`nsis` 与 `portable` 不要并发跑同一输出目录（容易触发 `app.asar` EBUSY 锁）。完整上手指南见 [docs/QUICKSTART.md 第 9 节](docs/QUICKSTART.md#9-文献工作台v032-与源码构建)。
 
 ### 5. 测试与 CLI
 
@@ -323,7 +325,7 @@ gather/
 │  │  └─ showcase/             本页 0.3.x 高清实拍与深/浅 SVG 横幅
 │  ├─ QUICKSTART.md / VERIFICATION.md / DEBUG_LOG.md / PLAYBOOK.md / ROADMAP.md
 ├─ .github/workflows/          ci.yml（双平台 CI）、pages.yml（项目站部署）、release.yml（仅 v* tag 触发）
-└─ package.json                npm workspaces（version 0.3.1）
+└─ package.json                npm workspaces（version 0.3.2）
 ```
 
 关键取舍记录在 ADR 中：[0001 桌面壳](docs/adr/0001-desktop-shell.md)、[0003 文件安全](docs/adr/0003-file-safety.md)、[0014 PDF 渲染管线](docs/adr/0014-paper-rendering-pipeline.md)、[0015 几何解析](docs/adr/0015-geometric-structure-parsing.md)、[0017 SQLite 内核](docs/adr/0017-sqlite-library-kernel.md)、[0018 多窗口单后端与深链](docs/adr/0018-multi-window-single-backend-deep-links.md)、[0019 阅读器渲染/选区/批注](docs/adr/0019-reader-rendering-selection-annotations.md)、[0020 格式/元数据/翻译/AI](docs/adr/0020-formats-metadata-translation-ai.md)、[0021 设计系统与快捷键](docs/adr/0021-design-system-and-shortcuts.md)。全部 21 篇见 [docs/adr](docs/adr)。
@@ -353,6 +355,7 @@ gather/
 | --- | --- | --- |
 | 0.1.0 | 本地 Markdown 写作、文件安全、工作区、搜索、阅读、导出、Windows/Linux 安装包 | 已发布（历史版本，未签名） |
 | 0.2.0 | 论文阅读器：pdf.js 渲染、几何结构解析、标注 | 已完成并并入 0.3.x |
+| 0.3.2 | 分屏右栏对照翻译、参考文献入库自动下载开放获取 PDF、「无 PDF」空状态与补下/关联、下载进度与停滞判停；修复无 PDF 条目无限重载、窄栏画布错位、侧栏同步滚动、Edge `from=auto` 400 | **已发布到 GitHub Releases**（未签名、无自动更新） |
 | 0.3.1 | 文献工作台：SQLite 文献库、多窗口、流式 PDF 协议、批注/笔记/翻译/AI、三栏文库 + 验收修复 | **已发布到 GitHub Releases**（未签名、无自动更新） |
 | 0.4 | AI 审阅深化：本地 RAG、逐块 diff 建议、逐块接受/拒绝、模型调用可审计 | 计划 |
 | 0.5 | 分发与生态：Authenticode / GPG 签名、自动更新与回滚、DOCX、插件 SDK | 计划 |

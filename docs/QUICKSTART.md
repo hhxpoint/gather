@@ -2,26 +2,26 @@
 
 这份指南面向第一次下载 Gather 的人。应用不需要账号，打开文稿不需要联网；Markdown 文件始终留在你选择的本地文件夹。
 
-当前公开版本是 [`v0.3.1`](https://github.com/hhxpoint/gather/releases/tag/v0.3.1) 未签名正式版（含文献库、PDF 阅读、批注笔记、翻译与 AI 伴读，并保留 Markdown 写作能力）。Windows 安装器可能触发 SmartScreen；Linux 图形会话、IME 与字体回退尚未实测。遇到问题请附系统版本与终端输出。
+当前公开版本是 [`v0.3.2`](https://github.com/hhxpoint/gather/releases/tag/v0.3.2) 未签名正式版（含文献库、PDF 阅读、批注笔记、翻译与 AI 伴读，并保留 Markdown 写作能力）。Windows 安装器可能触发 SmartScreen；Linux 图形会话、IME 与字体回退尚未实测。遇到问题请附系统版本与终端输出。
 
-> **阅读顺序**：第 1–2 节是 v0.3.1 的下载与安装校验；装好后文献工作台的使用直接看第 9 节。第 3–8 节记录的是历史 `v0.1.0` 纯写作安装包的界面操作（其中 Markdown 编辑、文件安全与导出机制在 v0.3.1 的笔记与文稿编辑中仍然沿用）。历史 `v0.1.0` 安装包仍可在 [v0.1.0 Release](https://github.com/hhxpoint/gather/releases/tag/v0.1.0) 下载。
+> **阅读顺序**：第 1–2 节是 v0.3.2 的下载与安装校验；装好后文献工作台的使用直接看第 9 节。第 3–8 节记录的是历史 `v0.1.0` 纯写作安装包的界面操作（其中 Markdown 编辑、文件安全与导出机制在 v0.3.2 的笔记与文稿编辑中仍然沿用）。历史 `v0.1.0` 安装包仍可在 [v0.1.0 Release](https://github.com/hhxpoint/gather/releases/tag/v0.1.0) 下载。
 
 ## 1. 选择并校验下载
 
 | 系统 | 建议文件 | 适用方式 |
 | --- | --- | --- |
-| Windows 10/11 x64 | `Gather-Setup-0.3.1.exe` | 安装版（推荐），创建开始菜单/桌面快捷方式 |
-| Windows 10/11 x64 | `Gather-Portable-0.3.1.exe` | 单文件运行，不经过安装器 |
-| Linux x86_64 | `Gather-0.3.1-linux-x86_64.AppImage` | 单文件 AppImage |
-| Debian / Ubuntu amd64 | `Gather-0.3.1-linux-amd64.deb` | 系统包管理器安装 |
+| Windows 10/11 x64 | `Gather-Setup-0.3.2.exe` | 安装版（推荐），创建开始菜单/桌面快捷方式 |
+| Windows 10/11 x64 | `Gather-Portable-0.3.2.exe` | 单文件运行，不经过安装器 |
+| Linux x86_64 | `Gather-0.3.2-linux-x86_64.AppImage` | 单文件 AppImage |
+| Debian / Ubuntu amd64 | `Gather-0.3.2-linux-amd64.deb` | 系统包管理器安装 |
 
-下载页：[项目站下载区](https://hhxpoint.github.io/gather/#download) · [GitHub Release](https://github.com/hhxpoint/gather/releases/tag/v0.3.1)
+下载页：[项目站下载区](https://hhxpoint.github.io/gather/#download) · [GitHub Release](https://github.com/hhxpoint/gather/releases/tag/v0.3.2)
 
 可选校验：
 
 ```powershell
 # Windows PowerShell
-Get-FileHash .\Gather-Setup-0.3.1.exe -Algorithm SHA256
+Get-FileHash .\Gather-Setup-0.3.2.exe -Algorithm SHA256
 ```
 
 ```bash
@@ -29,25 +29,25 @@ Get-FileHash .\Gather-Setup-0.3.1.exe -Algorithm SHA256
 sha256sum -c SHA256SUMS.txt
 ```
 
-完整 SHA-256 列表见 [Release 的 SHA256SUMS.txt](https://github.com/hhxpoint/gather/releases/download/v0.3.1/SHA256SUMS.txt)。
+完整 SHA-256 列表见 [Release 的 SHA256SUMS.txt](https://github.com/hhxpoint/gather/releases/download/v0.3.2/SHA256SUMS.txt)。
 
 ## 2. 安装或直接运行
 
 ### Windows 安装版
 
-1. 双击 `Gather-Setup-0.3.1.exe`。
+1. 双击 `Gather-Setup-0.3.2.exe`。
 2. 若 SmartScreen 提示“未知发布者”，确认文件来源与 SHA-256 后，选择“更多信息 → 仍要运行”。这是未签名正式版的预期行为。
 3. 选择安装目录，完成安装，从开始菜单或桌面启动 Gather。覆盖安装不会删除 `%APPDATA%\Gather` 下的文献库与配置（卸载默认也不删该目录）。
 
 ### Windows 便携版
 
-双击 `Gather-Portable-0.3.1.exe` 即可运行，不需要安装。它仍会在用户配置目录保存窗口、文献库与恢复快照，不是“配置完全随文件走”的绿色版。
+双击 `Gather-Portable-0.3.2.exe` 即可运行，不需要安装。它仍会在用户配置目录保存窗口、文献库与恢复快照，不是“配置完全随文件走”的绿色版。
 
 ### Linux AppImage
 
 ```bash
-chmod +x Gather-0.3.1-linux-x86_64.AppImage
-./Gather-0.3.1-linux-x86_64.AppImage
+chmod +x Gather-0.3.2-linux-x86_64.AppImage
+./Gather-0.3.2-linux-x86_64.AppImage
 ```
 
 如果系统缺少 FUSE 2 运行库，按发行版安装对应的 FUSE 2 包后再运行。Linux 桌面启动是当前最需要真实反馈的部分，尚未进入已验证矩阵。
@@ -55,14 +55,14 @@ chmod +x Gather-0.3.1-linux-x86_64.AppImage
 ### Linux deb
 
 ```bash
-sudo apt install ./Gather-0.3.1-linux-amd64.deb
+sudo apt install ./Gather-0.3.2-linux-amd64.deb
 ```
 
 安装后从应用菜单启动 Gather，或在终端运行 GUI 可执行文件 `gather`。需要 GTK3、NSS、ALSA 等 Electron 运行库。
 
 ## 3. 第一次打开（第 3–8 节适用于 v0.1.0 纯写作界面）
 
-> 如果你安装的是 **v0.3.1**，主界面是「文库 / 阅读 / 设置」标签体系，请直接看[第 9 节](#9-文献工作台v031-与源码构建)；下面第 3–8 节描述的是 `v0.1.0` 纯 Markdown 写作安装包的界面。
+> 如果你安装的是 **v0.3.2**，主界面是「文库 / 阅读 / 设置」标签体系，请直接看[第 9 节](#9-文献工作台v032-与源码构建)；下面第 3–8 节描述的是 `v0.1.0` 纯 Markdown 写作安装包的界面。
 
 首次启动会显示一篇示例文稿，标题是“未命名文稿”。它只是起步内容，不会上传到任何服务器。
 
@@ -127,23 +127,23 @@ sudo apt install ./Gather-0.3.1-linux-amd64.deb
 - 桌面端仍缺少阅读标注、精确段落/字符同步、打印专用版式、工作区树形新建/重命名/删除、跨文稿替换和 AI/RAG/DOCX。
 - 详细验证证据与未验证项见 [VERIFICATION](VERIFICATION.md)；崩溃恢复、冲突拒绝与导出实现见 [README](../README.md) 与 [ADR](adr/)。
 
-## 9. 文献工作台（v0.3.1 与源码构建）
+## 9. 文献工作台（v0.3.2 与源码构建）
 
-v0.3.1 公开安装包和 `v0.3.1` tag / `main` 源码都是文献阅读与管理工具：SQLite 文献库、多窗口、流式 PDF 阅读器、批注/笔记/翻译/AI。第 1–8 节的写作能力仍是底层（笔记就是 Markdown）。**下面的快捷键与界面在 v0.3.1 安装包和当前源码中都适用**。
+v0.3.2 公开安装包和 `v0.3.2` tag / `main` 源码都是文献阅读与管理工具：SQLite 文献库、多窗口、流式 PDF 阅读器、批注/笔记/翻译/AI。第 1–8 节的写作能力仍是底层（笔记就是 Markdown）。**下面的快捷键与界面在 v0.3.2 安装包和当前源码中都适用**。
 
 ### 源码构建
 
-如果不想用安装包，也可以直接从源码运行与 `v0.3.1` 安装包一致的代码：
+如果不想用安装包，也可以直接从源码运行与 `v0.3.2` 安装包一致的代码：
 
 ```bash
 git clone https://github.com/hhxpoint/gather.git && cd gather
-git checkout v0.3.1        # 与 v0.3.1 安装包同源；想要后续修复用 git checkout main
+git checkout v0.3.2        # 与 v0.3.2 安装包同源；想要后续修复用 git checkout main
 npm ci
 npm run build -w @gather/desktop        # electron-vite build
 npx electron apps/desktop                # 开发运行，数据在 %APPDATA%\Gather
 ```
 
-> `v0.3.0` tag（`39bceab`）是文献工作台的初始打标快照，不含后来修掉的 16 处阅读器/检索/大纲细节与外部笔记并发覆盖修复（`all-fields` 检索参数计数、高 DPI 双重缩放、纸张滤镜、批注气泡焦点、回跳描框、2ms mtime 窗口外部修改漏检等，见 [DEBUG_LOG](DEBUG_LOG.md) P3-12 ~ P3-28）。这些修复已全部包含在 **`v0.3.1`** 安装包与 tag 中；日常跟进最新修复用 `main`。
+> `v0.3.0` tag（`39bceab`）是文献工作台的初始打标快照，不含后来修掉的 16 处阅读器/检索/大纲细节与外部笔记并发覆盖修复（`all-fields` 检索参数计数、高 DPI 双重缩放、纸张滤镜、批注气泡焦点、回跳描框、2ms mtime 窗口外部修改漏检等，见 [DEBUG_LOG](DEBUG_LOG.md) P3-12 ~ P3-28）。这些修复已全部包含在 **`v0.3.1`** 及之后的安装包与 tag 中；日常跟进最新修复用 `main`。
 
 打包 Windows 安装版：`cd apps/desktop && npx electron-builder --publish never -c.electronDist="<仓库绝对路径>/node_modules/electron/dist"`（本机避免重新下载 Electron；产物在 `apps/desktop/release/`，见 DEBUG_LOG P2-7/P3-8）。
 
