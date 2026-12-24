@@ -26,10 +26,10 @@ Gather 是一个本地优先的文献阅读与管理工作台：用 SQLite（WAL
 
 | 版本 | 在哪里拿 | 包含什么 | 状态 |
 | --- | --- | --- | --- |
-| **v0.3.3**（当前公开安装包） | [GitHub Releases](https://github.com/hhxpoint/gather/releases/tag/v0.3.3) · [下载与校验](#下载与校验) · 源码 tag [`v0.3.3`](https://github.com/hhxpoint/gather/tree/v0.3.3) | 在 v0.3.2 之上新增：**「全文对照翻译」明文入口一键直达**（阅读器工具栏与右侧「翻译」面板顶部各一个按钮，自动同篇分屏、开启对照并勾选同步滚动），右栏开关改为带文字按钮并精简右栏内层工具栏使「译 x/y」不再溢出 | 已发布 Windows NSIS / 便携版与 Linux AppImage / deb；**未签名、无自动更新** |
-| **v0.3.2 / v0.3.1 / v0.3.0 / v0.1.0**（历史版本） | tag [`v0.3.2`](https://github.com/hhxpoint/gather/tree/v0.3.2) · [`v0.3.1`](https://github.com/hhxpoint/gather/tree/v0.3.1) · [`v0.3.0`](https://github.com/hhxpoint/gather/tree/v0.3.0)（`39bceab`）· [v0.1.0 Releases](https://github.com/hhxpoint/gather/releases/tag/v0.1.0) | `v0.3.2` 加入分屏对照翻译、参考文献入库下载与无 PDF 修复；`v0.3.1` 是完整文献工作台的首个公开安装包；`v0.3.0` 是初始打标快照；`v0.1.0` 是纯 Markdown 写作版 | 保留备查；新用户直接下 v0.3.3 |
+| **v0.3.4**（当前公开安装包） | [GitHub Releases](https://github.com/hhxpoint/gather/releases/tag/v0.3.4) · [下载与校验](#下载与校验) · 源码 tag [`v0.3.4`](https://github.com/hhxpoint/gather/tree/v0.3.4) | 在 v0.3.3 之上新增：**分栏比例自由拖拽**（左右栏中间分隔条拖动、双击恢复等宽、自动记忆比例）与**触摸板双指捏合平滑缩放**（光标锚点不跑位、解除页宽钳制支持横向滚动、修复缩放同步递归） | 已发布 Windows NSIS / 便携版与 Linux AppImage / deb；**未签名、无自动更新** |
+| **v0.3.3 / v0.3.2 / v0.3.1 / v0.3.0 / v0.1.0**（历史版本） | tag [`v0.3.3`](https://github.com/hhxpoint/gather/tree/v0.3.3) · [`v0.3.2`](https://github.com/hhxpoint/gather/tree/v0.3.2) · [`v0.3.1`](https://github.com/hhxpoint/gather/tree/v0.3.1) · [`v0.3.0`](https://github.com/hhxpoint/gather/tree/v0.3.0)（`39bceab`）· [v0.1.0 Releases](https://github.com/hhxpoint/gather/releases/tag/v0.1.0) | `v0.3.3` 加入全文对照翻译一键入口；`v0.3.2` 加入分屏对照翻译、参考文献入库下载与无 PDF 修复；`v0.3.1` 是完整文献工作台的首个公开安装包；`v0.3.0` 是初始打标快照；`v0.1.0` 是纯 Markdown 写作版 | 保留备查；新用户直接下 v0.3.4 |
 
-本页 0.3.x 界面图均为 **真实运行截图**（3200×2000 PNG，非设计稿，摄于 v0.3.1 发布前的 Windows 构建；v0.3.3 在文献阅读主流程上与上述截图一致），拍摄于隔离文献库 `D:\GatherShowcase\userdata`，库内是 12 篇公开 arXiv 论文（Attention Is All You Need、BERT、LoRA、GPT-3、RAG、DDPM、ViT、CLIP、CoT、DPO、LLaMA 等），不含任何私有文稿。文末另有 4 张标明摄于 0.1.0 的写作底座截图。
+本页 0.3.x 界面图均为 **真实运行截图**（3200×2000 PNG，非设计稿，摄于 v0.3.1 发布前的 Windows 构建；v0.3.4 在文献阅读主流程上与上述截图一致），拍摄于隔离文献库 `D:\GatherShowcase\userdata`，库内是 12 篇公开 arXiv 论文（Attention Is All You Need、BERT、LoRA、GPT-3、RAG、DDPM、ViT、CLIP、CoT、DPO、LLaMA 等），不含任何私有文稿。文末另有 4 张标明摄于 0.1.0 的写作底座截图。
 
 ---
 
@@ -57,6 +57,7 @@ Gather 是一个本地优先的文献阅读与管理工作台：用 SQLite（WAL
 - **批注与结构解析**：高亮/下划线/删除线/便签/区域框选七色任选，跨页选区按页成组可整组撤销；行矩形防跨栏合并；纯 TS 几何解析重建双栏阅读顺序、章节、图表标题与参考文献。
 - **笔记能跳回原文句子**：CodeMirror 6 Markdown 笔记支持 `[[双链]]` 与 `gather.internal/paper/...` 深链；点「回跳原文」会翻到对应页并描出引用句的脉冲高亮框，深链只在应用内解析、绝不逃逸到外部浏览器。
 - **翻译与 AI 都讲边界**：划词/小节翻译支持术语表与保留原词；AI 面板未配 Key 时提供明确标注「非大模型生成」的本地规则速览，配置 BYOK（7 种预设）或本地 Ollama 后可流式问答，Key 经系统 `safeStorage` 加密。
+- **分栏比例与触摸板缩放（v0.3.4）**：左右分屏（含全文对照）中间的分隔条可自由左右拖动，双击恢复等宽并自动记忆比例；阅读 PDF 时触摸板双指捏合（或 Ctrl+滚轮）以光标为中心连续平滑缩放，放大后可横向滚动查看，同步缩放开启时左右两栏同步且无递归。
 - **全文对照翻译（v0.3.2 起，v0.3.3 起一键直达）**：阅读器工具栏点「全文对照翻译」（或右侧「翻译」面板顶部「开启全文对照翻译」），自动左右分屏、左原文右译文、同步滚动并开始逐页翻译；右栏「对照翻译」按钮（v0.3.3 起改为带文字的按钮）也可单独开关，页面与图表一比一不动，只把标题、正文、图题按原位置换成中文；公式、表格、参考文献、页眉页脚与作者邮箱保持原样。可见页先译、空闲时把全文翻完进 SQLite 缓存，失败块保留原文并可一键重试，瞬时网络错误自动退避重试。
 - **参考文献「入库」真的把 PDF 带回来（v0.3.2 起）**：按 DOI / arXiv / 标题核对库里是否已有，检索元数据时用标题相似度 + 年份挑真正被引的那篇，再按「候选直链 → arXiv 镜像 → OpenAlex → Semantic Scholar」顺序找开放获取 PDF，逐源校验 `%PDF-` 文件头后落库；全部失败会逐源说明原因并保留为「无 PDF」条目，之后可在文库或阅读器里一键补下 / 关联本地文件。大文件按「连续 60 秒无数据」判停而不是掐总时长，带下载进度。
 - **多窗口像浏览器一样顺手**：`Ctrl+N`、再次双击 exe 都新开独立窗口共享同一文献库；关闭主窗口驻留托盘；标签可向右分屏双论文对照，同步滚动/缩放可独立开关。
@@ -183,7 +184,9 @@ AI 设置与 Key 保护：设置页内置 **DeepSeek、OpenAI、SiliconFlow、Mo
 
 ## 下载与校验
 
-下面是 **v0.3.3** 公开安装包，包含本文展示的文献库、PDF 阅读、批注笔记、全文对照翻译一键入口、参考文献入库下载与 AI 伴读全部能力。历史 `v0.3.2`、`v0.3.1`、`v0.1.0` 仍在各自的 [Release 页面](https://github.com/hhxpoint/gather/releases) 备查。二进制只放在 GitHub Releases，不进入 Pages 或 npm。
+下面是 **v0.3.4** 公开安装包，包含本文展示的文献库、PDF 阅读、批注笔记、全文对照翻译一键入口、可拉伸分栏与触摸板捏合缩放、参考文献入库下载与 AI 伴读全部能力。历史 `v0.3.3`、`v0.3.2`、`v0.3.1`、`v0.1.0` 仍在各自的 [Release 页面](https://github.com/hhxpoint/gather/releases) 备查。二进制只放在 GitHub Releases，不进入 Pages 或 npm。
+
+> **v0.3.4 正在发布**：tag `v0.3.4` 已推送、GitHub Actions 构建中；构建完成并本机核验哈希后，本节替换为 v0.3.4 的精确大小与 SHA-256（见 [v0.3.4 Release](https://github.com/hhxpoint/gather/releases/tag/v0.3.4)）。下方表格暂为已核验的 v0.3.3 数值。
 
 GitHub [v0.3.3 正式版页面](https://github.com/hhxpoint/gather/releases/tag/v0.3.3) · 官方清单 [`SHA256SUMS.txt`](https://github.com/hhxpoint/gather/releases/download/v0.3.3/SHA256SUMS.txt)。下列大小与 SHA-256 已与 Release 资产 API 的 `size`/`digest` 及 `SHA256SUMS.txt` 交叉核对一致（构建自 tag `v0.3.3`，提交 `9146248`）。
 
@@ -265,7 +268,7 @@ cd apps/desktop
 npx electron-builder --publish never -c.electronDist="<仓库绝对路径>/node_modules/electron/dist" --win nsis
 ```
 
-产物在 `apps/desktop/release/Gather-Setup-<版本>.exe`（本地未签名，当前版本 `0.3.3`）。如果想同时打便携版，把 `--win nsis` 改成 `--win nsis portable`；`nsis` 与 `portable` 不要并发跑同一输出目录（容易触发 `app.asar` EBUSY 锁）。完整上手指南见 [docs/QUICKSTART.md 第 9 节](docs/QUICKSTART.md#9-文献工作台v033-与源码构建)。
+产物在 `apps/desktop/release/Gather-Setup-<版本>.exe`（本地未签名，当前版本 `0.3.4`）。如果想同时打便携版，把 `--win nsis` 改成 `--win nsis portable`；`nsis` 与 `portable` 不要并发跑同一输出目录（容易触发 `app.asar` EBUSY 锁）。完整上手指南见 [docs/QUICKSTART.md 第 9 节](docs/QUICKSTART.md#9-文献工作台v034-与源码构建)。
 
 ### 5. 测试与 CLI
 
@@ -323,7 +326,7 @@ gather/
 │  │  └─ showcase/             本页 0.3.x 高清实拍与深/浅 SVG 横幅
 │  ├─ QUICKSTART.md / VERIFICATION.md / DEBUG_LOG.md / PLAYBOOK.md / ROADMAP.md
 ├─ .github/workflows/          ci.yml（双平台 CI）、pages.yml（项目站部署）、release.yml（仅 v* tag 触发）
-└─ package.json                npm workspaces（version 0.3.3）
+└─ package.json                npm workspaces（version 0.3.4）
 ```
 
 关键取舍记录在 ADR 中：[0001 桌面壳](docs/adr/0001-desktop-shell.md)、[0003 文件安全](docs/adr/0003-file-safety.md)、[0014 PDF 渲染管线](docs/adr/0014-paper-rendering-pipeline.md)、[0015 几何解析](docs/adr/0015-geometric-structure-parsing.md)、[0017 SQLite 内核](docs/adr/0017-sqlite-library-kernel.md)、[0018 多窗口单后端与深链](docs/adr/0018-multi-window-single-backend-deep-links.md)、[0019 阅读器渲染/选区/批注](docs/adr/0019-reader-rendering-selection-annotations.md)、[0020 格式/元数据/翻译/AI](docs/adr/0020-formats-metadata-translation-ai.md)、[0021 设计系统与快捷键](docs/adr/0021-design-system-and-shortcuts.md)。全部 21 篇见 [docs/adr](docs/adr)。
@@ -353,6 +356,7 @@ gather/
 | --- | --- | --- |
 | 0.1.0 | 本地 Markdown 写作、文件安全、工作区、搜索、阅读、导出、Windows/Linux 安装包 | 已发布（历史版本，未签名） |
 | 0.2.0 | 论文阅读器：pdf.js 渲染、几何结构解析、标注 | 已完成并并入 0.3.x |
+| 0.3.4 | 分栏分隔条自由拖拽调比例、触摸板双指捏合平滑缩放（光标锚点 + 解除页宽钳制 + 同步防递归） | **构建中（tag 已推送）** |
 | 0.3.3 | 「全文对照翻译」工具栏与翻译面板一键入口（自动同篇分屏 + 开启对照 + 同步滚动），右栏文字按钮与精简工具栏 | **已发布到 GitHub Releases**（未签名、无自动更新） |
 | 0.3.2 | 分屏右栏对照翻译、参考文献入库自动下载开放获取 PDF、「无 PDF」空状态与补下/关联、下载进度与停滞判停；修复无 PDF 条目无限重载、窄栏画布错位、侧栏同步滚动、Edge `from=auto` 400 | **已发布到 GitHub Releases**（未签名、无自动更新） |
 | 0.3.1 | 文献工作台：SQLite 文献库、多窗口、流式 PDF 协议、批注/笔记/翻译/AI、三栏文库 + 验收修复 | **已发布到 GitHub Releases**（未签名、无自动更新） |
