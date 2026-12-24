@@ -987,7 +987,12 @@ mark {
   padding: 0 10px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-base);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
 }
+.reader-toolbar::-webkit-scrollbar { display: none; }
+.reader-toolbar > :not(.doc-title) { flex-shrink: 0; }
 .reader-toolbar .page-total { white-space: nowrap; flex: none; }
 .reader-toolbar .doc-title {
   font-family: var(--font-serif);
