@@ -344,7 +344,7 @@ gather/
 
 <a href="assets/commit-history.svg"><img src="assets/commit-history.svg" alt="Cumulative commit history of hhxpoint/gather" width="100%"></a>
 
-<sub>Cumulative commits · generated from git history on 2026-12-02</sub>
+<sub>Cumulative commits · generated from git history on 2026-12-28</sub>
 <!-- project-chart:end -->
 
 ## 路线图
