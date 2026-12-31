@@ -5,6 +5,7 @@ import type { PaperListItem } from '../../../shared/ipc';
 import { useOpenOverlay } from '../components/primitives';
 import { errorMessage } from '../lib/errors';
 import { paperSubtitle, titleOf } from '../lib/format';
+import { matchSegments } from '../lib/match-ranges';
 import { useWorkspace } from '../store/workspace';
 
 interface PaletteRow {
@@ -14,6 +15,10 @@ interface PaletteRow {
   run: () => void;
 }
 
+function Matched({ text, query }: { text: string; query: string }): ReactNode {
+  return matchSegments(text, query).map((s, i) => (s.hit ? <mark key={i}>{s.text}</mark> : <span key={i}>{s.text}</span>));
+}
+
 export function QuickOpenPalette(): ReactNode {
   const ws = useWorkspace();
   const [query, setQuery] = useState('');
@@ -21,6 +26,7 @@ export function QuickOpenPalette(): ReactNode {
   const [items, setItems] = useState<PaperListItem[]>([]);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   useOpenOverlay(() => ws.setQuickOpen(false), true);
 
@@ -83,6 +89,13 @@ export function QuickOpenPalette(): ReactNode {
     setHot(0);
   }, [query]);
 
+  // Keyboard selection must never leave the visible part of the list.
+  useEffect(() => {
+    listRef.current?.children[hot]?.scrollIntoView({ block: 'nearest' });
+  }, [hot]);
+
+  const highlight = query.trim().replace(/^>\s*/, '');
+
   const runAt = (i: number): void => {
     const row = rows[i];
     if (!row) return;
@@ -103,6 +116,8 @@ export function QuickOpenPalette(): ReactNode {
             placeholder="搜索论文标题 / 作者…（输入 > 查看命令）"
             onChange={e => setQuery(e.target.value)}
             onKeyDown={e => {
+              // Enter / arrows belong to the IME while it is composing.
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
               if (e.key === 'ArrowDown') {
                 e.preventDefault();
                 setHot(h => Math.min(rows.length - 1, h + 1));
@@ -116,13 +131,13 @@ export function QuickOpenPalette(): ReactNode {
             }}
           />
         </div>
-        <div className="palette-list">
+        <div className="palette-list" ref={listRef}>
           {busy ? null : rows.length === 0 ? (
             <div className="hint-text" style={{ padding: 12 }}>没有匹配结果</div>
           ) : rows.map((r, i) => (
             <button key={r.key} className={`palette-item${i === hot ? ' hot' : ''}`} onClick={() => runAt(i)} onMouseEnter={() => setHot(i)}>
-              <span className="t">{r.title}</span>
-              <span className="s">{r.subtitle}</span>
+              <span className="t"><Matched text={r.title} query={highlight} /></span>
+              <span className="s"><Matched text={r.subtitle} query={highlight} /></span>
             </button>
           ))}
         </div>

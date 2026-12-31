@@ -558,6 +558,13 @@ docs/images/gather-pdf-export.png   # 952×1348，PDF 第 1 页
 - 安装版隔离冒烟（对安装路径 `Gather.exe` 传隔离 `--gather-user-data` 等临时参数，`installed-smoke-035.cjs`）：状态栏 `v0.3.5`，`versionShown: true`，工具栏「全文对照翻译」自动分屏开启、`aria-pressed="true"`、同步滚动勾选；拖拽分隔条右栏增宽 154px；40 个 `deltaY=-4` 捏合增量使主栏页宽 612 → 870.2px、缩放标签 142%；随后**真实鼠标点击同一工具栏按钮干净退出分屏**（`exitedCleanly: true`）；`pageErrors = []`，最终 `pass: true`。
 - 用户数据保护：安装前、安装后、冒烟后三次 `%APPDATA%\Gather` 文件元数据快照（各 51 个文件条目）两两比对差异均为 **0**。
 - Release 正文仅通过 `gh release edit v0.3.5 --notes-file` 更新文字；历史 tag 与资产未移动、未覆盖。
+## v0.3.6 候选：动效层与快速打开（尚未发布）
+
+- 范围：ADR 0022 动效令牌、快速打开面板的命中高亮 / 滚动跟随 / 组字守卫，Toast 按 id 重挂以重放入场动画。文献库、PDF 渲染、翻译与 AI 逻辑未改。
+- 本地结果（2026-12-31，Windows，Electron 内置 Node 22）：typecheck 通过；Vitest 257 通过 / 2 跳过；桌面端生产构建通过。
+- 真实窗口：用演示文献库的副本录制 7 段操作（文库、快速打开、阅读、批注、笔记回跳、对照翻译、纸张与深色），全部走通。
+- 未做：安装包构建、覆盖安装、Linux 验证。公开安装包仍是 v0.3.5。
+
 ## 维护
 
 - 每次功能/修复批次更新本文件与 [DEBUG_LOG.md](DEBUG_LOG.md)。

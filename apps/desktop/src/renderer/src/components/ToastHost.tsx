@@ -29,6 +29,7 @@ export function ToastHost(): ReactNode {
   return (
     <div className="toast-host">
       <div
+        key={toast.id}
         className="toast"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
