@@ -1,8 +1,10 @@
 # Gather Roadmap
 
-这份路线图描述**已交付范围与后续验收门槛**，不是发布日期承诺。当前公开版本是 [`v0.3.5`](https://github.com/hhxpoint/gather/releases/tag/v0.3.5)（文献工作台，含 Windows NSIS/便携版与 Linux AppImage/deb，附 `SHA256SUMS.txt`）；历史 `v0.1.0` 纯写作安装包与 `v0.3.0` 打标快照保留备查。
+这份路线图描述**已交付范围与后续验收门槛**，不是发布日期承诺。当前公开版本是 [`v0.3.6`](https://github.com/hhxpoint/gather/releases/tag/v0.3.6)（文献工作台，含 Windows NSIS/便携版与 Linux AppImage/deb，附 `SHA256SUMS.txt`）；历史 `v0.1.0` 纯写作安装包与 `v0.3.0` 打标快照保留备查。
 
-## 当前版本：0.3.5（已发布 GitHub Releases）
+## 当前版本：0.3.6（已发布 GitHub Releases）
+
+Gather 0.3.6 在 0.3.5 之上补齐悬停与弹层动效，并改进快速打开（`Ctrl+K`）：命中词高亮、选中项不再滚出可视区、输入法选词时不抢回车。
 
 Gather 0.3.5 在 0.3.4（分栏比例拖拽与触摸板捏合缩放）之上修复窄分栏下主工具栏按钮溢出被右栏遮挡的问题；0.3.4 及更早的基础能力如下：
 
@@ -24,7 +26,7 @@ Gather 0.3.5 在 0.3.4（分栏比例拖拽与触摸板捏合缩放）之上修�
 
 - 解析为几何启发式，尚未接入 GROBID/CERMINE 级别的语义模型，公式/表格/图片未结构化；
 - AI 问答需自配 API Key / Ollama；无内置模型，未配置 Key 时只提供本地规则速览（明确标注非大模型生成）；联网补全、OA 下载与真实云端大模型端点未做长时稳定性压测；
-- v0.3.1 至 v0.3.5 均由 GitHub Actions `release.yml` 在同一 tag 提交上构建 Windows NSIS/便携版与 Linux AppImage/deb 并统一生成 `SHA256SUMS.txt`；官方 Release 的 Windows 安装版均已在本机核对 SHA-256 后覆盖安装并通过隔离冒烟，Linux 包尚未在 Linux 图形会话实机验收；
+- v0.3.1 至 v0.3.6 均由 GitHub Actions `release.yml` 在同一 tag 提交上构建 Windows NSIS/便携版与 Linux AppImage/deb 并统一生成 `SHA256SUMS.txt`；官方 Release 的 Windows 安装版均已在本机核对 SHA-256 后覆盖安装并通过隔离冒烟，Linux 包尚未在 Linux 图形会话实机验收；
 - 划词翻译已用 Edge 引擎实测（含术语表命中与缓存）；「查库 / 已在库中」（`all-fields`）与页内查找已实测；密码 PDF 急救 UI、多窗口并发冲突 UI、IME 长测与 500 页以上长时内存曲线仍在走查；
 - 对照翻译（v0.3.2）：免 Key 的 Edge 机器翻译在密集数学段落上偶有生硬表述，扫描版 PDF 不支持，公式/参考文献/页眉页脚按设计不翻；Linux 实机与 200% 缩放下的译文块排版未走查。开放获取下载只走公开来源，需订阅的出版方不会绕过；系统代理分支只在设置了系统代理时启用，本机未在真实代理环境做长测；
 - 仍缺安装包代码签名、自动更新、打印专用版式、跨文稿替换、RAG 与 DOCX。

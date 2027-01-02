@@ -12,7 +12,7 @@
 [![CI](https://github.com/hhxpoint/gather/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hhxpoint/gather/actions/workflows/ci.yml)
 [![Deploy website](https://github.com/hhxpoint/gather/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/hhxpoint/gather/actions/workflows/pages.yml)
 
-[项目主页](https://hhxpoint.github.io/gather/) · [下载 v0.3.2 安装包](#下载与校验) · [从源码构建](#从源码构建与运行) · [上手文档](docs/QUICKSTART.md) · [工程记录](docs/DEBUG_LOG.md)
+[项目主页](https://hhxpoint.github.io/gather/) · [下载 v0.3.6 安装包](#下载与校验) · [从源码构建](#从源码构建与运行) · [上手文档](docs/QUICKSTART.md) · [工程记录](docs/DEBUG_LOG.md)
 
 </div>
 
@@ -26,8 +26,8 @@ Gather 是一个本地优先的文献阅读与管理工作台：用 SQLite（WAL
 
 | 版本 | 在哪里拿 | 包含什么 | 状态 |
 | --- | --- | --- | --- |
-| **v0.3.5**（当前公开安装包） | [GitHub Releases](https://github.com/hhxpoint/gather/releases/tag/v0.3.5) · [下载与校验](#下载与校验) · 源码 tag [`v0.3.5`](https://github.com/hhxpoint/gather/tree/v0.3.5) | 在 v0.3.4（分栏比例拖拽 + 触摸板捏合平滑缩放）之上修复窄分栏下主工具栏按钮溢出到右栏下方被分隔条遮挡的问题（工具栏可横向滚动、按钮不压缩） | 已发布 Windows NSIS / 便携版与 Linux AppImage / deb；**未签名、无自动更新** |
-| **v0.3.4 / v0.3.3 / v0.3.2 / v0.3.1 / v0.3.0 / v0.1.0**（历史版本） | tag [`v0.3.4`](https://github.com/hhxpoint/gather/tree/v0.3.4) · [`v0.3.3`](https://github.com/hhxpoint/gather/tree/v0.3.3) · [`v0.3.2`](https://github.com/hhxpoint/gather/tree/v0.3.2) · [`v0.3.1`](https://github.com/hhxpoint/gather/tree/v0.3.1) · [`v0.3.0`](https://github.com/hhxpoint/gather/tree/v0.3.0)（`39bceab`）· [v0.1.0 Releases](https://github.com/hhxpoint/gather/releases/tag/v0.1.0) | `v0.3.4` 加入分栏比例拖拽与触摸板捏合缩放；`v0.3.3` 加入全文对照翻译一键入口；`v0.3.2` 加入分屏对照翻译与参考文献入库下载；`v0.3.1` 是首个完整文献工作台公开安装包 | 保留备查；新用户直接下 v0.3.5 |
+| **v0.3.6**（当前公开安装包） | [GitHub Releases](https://github.com/hhxpoint/gather/releases/tag/v0.3.6) · [下载与校验](#下载与校验) · 源码 tag [`v0.3.6`](https://github.com/hhxpoint/gather/tree/v0.3.6) | 在 v0.3.5 之上补齐悬停与弹层动效，并改进快速打开（`Ctrl+K`）：命中词高亮、选中项不再滚出可视区、输入法选词时不抢回车 | 已发布 Windows NSIS / 便携版与 Linux AppImage / deb；**未签名、无自动更新** |
+| **v0.3.5 / v0.3.4 / v0.3.3 / v0.3.2 / v0.3.1 / v0.3.0 / v0.1.0**（历史版本） | tag [`v0.3.5`](https://github.com/hhxpoint/gather/tree/v0.3.5) · [`v0.3.4`](https://github.com/hhxpoint/gather/tree/v0.3.4) · [`v0.3.3`](https://github.com/hhxpoint/gather/tree/v0.3.3) · [`v0.3.2`](https://github.com/hhxpoint/gather/tree/v0.3.2) · [`v0.3.1`](https://github.com/hhxpoint/gather/tree/v0.3.1) · [`v0.3.0`](https://github.com/hhxpoint/gather/tree/v0.3.0)（`39bceab`）· [v0.1.0 Releases](https://github.com/hhxpoint/gather/releases/tag/v0.1.0) | `v0.3.5` 修复窄分栏工具栏溢出；`v0.3.4` 加入分栏比例拖拽与触摸板捏合缩放；`v0.3.3` 加入全文对照翻译一键入口；`v0.3.2` 加入分屏对照翻译与参考文献入库下载；`v0.3.1` 是首个完整文献工作台公开安装包 | 保留备查；新用户直接下 v0.3.6 |
 
 本页 0.3.x 界面图均为 **真实运行截图**（3200×2000 PNG，非设计稿，摄于 v0.3.1 发布前的 Windows 构建；v0.3.5 在文献阅读主流程上与上述截图一致），拍摄于隔离文献库 `D:\GatherShowcase\userdata`，库内是 12 篇公开 arXiv 论文（Attention Is All You Need、BERT、LoRA、GPT-3、RAG、DDPM、ViT、CLIP、CoT、DPO、LLaMA 等），不含任何私有文稿。文末另有 4 张标明摄于 0.1.0 的写作底座截图。
 
@@ -185,26 +185,26 @@ AI 设置与 Key 保护：设置页内置 **DeepSeek、OpenAI、SiliconFlow、Mo
 
 ## 下载与校验
 
-下面是 **v0.3.5** 公开安装包，包含本文展示的文献库、PDF 阅读、批注笔记、全文对照翻译一键入口、可拉伸分栏与触摸板捏合缩放、参考文献入库下载与 AI 伴读全部能力。历史 `v0.3.4`、`v0.3.3`、`v0.3.2`、`v0.3.1`、`v0.1.0` 仍在各自的 [Release 页面](https://github.com/hhxpoint/gather/releases) 备查。二进制只放在 GitHub Releases，不进入 Pages 或 npm。
+下面是 **v0.3.6** 公开安装包，包含本文展示的文献库、PDF 阅读、批注笔记、全文对照翻译一键入口、可拉伸分栏与触摸板捏合缩放、参考文献入库下载与 AI 伴读全部能力。历史 `v0.3.4`、`v0.3.3`、`v0.3.2`、`v0.3.1`、`v0.1.0` 仍在各自的 [Release 页面](https://github.com/hhxpoint/gather/releases) 备查。二进制只放在 GitHub Releases，不进入 Pages 或 npm。
 
-GitHub [v0.3.5 正式版页面](https://github.com/hhxpoint/gather/releases/tag/v0.3.5) · 官方清单 [`SHA256SUMS.txt`](https://github.com/hhxpoint/gather/releases/download/v0.3.5/SHA256SUMS.txt)。下列大小与 SHA-256 已与 Release 资产 API 的 `size`/`digest` 及 `SHA256SUMS.txt` 交叉核对一致（构建自 tag `v0.3.5`，提交 `0187da9`）。
+GitHub [v0.3.6 正式版页面](https://github.com/hhxpoint/gather/releases/tag/v0.3.6) · 官方清单 [`SHA256SUMS.txt`](https://github.com/hhxpoint/gather/releases/download/v0.3.6/SHA256SUMS.txt)。下列大小与 SHA-256 已与 Release 资产 API 的 `size`/`digest` 及 `SHA256SUMS.txt` 交叉核对一致（构建自 tag `v0.3.5`，提交 `0187da9`）。
 
 | 平台 | 文件 | 大小 | 说明 |
 | --- | --- | --- | --- |
-| Windows x64 | [Gather-Setup-0.3.5.exe](https://github.com/hhxpoint/gather/releases/download/v0.3.5/Gather-Setup-0.3.5.exe) | 124,162,385 B（约 118.4 MiB） | NSIS 安装版（推荐），可选安装目录，创建开始菜单/桌面快捷方式 |
-| Windows x64 | [Gather-Portable-0.3.5.exe](https://github.com/hhxpoint/gather/releases/download/v0.3.5/Gather-Portable-0.3.5.exe) | 110,415,274 B（约 105.3 MiB） | 便携版，单文件直接运行 |
-| Linux x86_64 | [Gather-0.3.5-linux-x86_64.AppImage](https://github.com/hhxpoint/gather/releases/download/v0.3.5/Gather-0.3.5-linux-x86_64.AppImage) | 148,923,066 B（约 142.0 MiB） | AppImage；需先 `chmod +x`；图形会话未实测 |
-| Linux amd64 | [Gather-0.3.5-linux-amd64.deb](https://github.com/hhxpoint/gather/releases/download/v0.3.5/Gather-0.3.5-linux-amd64.deb) | 115,485,952 B（约 110.1 MiB） | Debian/Ubuntu 包；图形会话未实测 |
-| 全部 | [SHA256SUMS.txt](https://github.com/hhxpoint/gather/releases/download/v0.3.5/SHA256SUMS.txt) | 377 B | 四个安装包的 SHA-256 官方清单 |
+| Windows x64 | [Gather-Setup-0.3.6.exe](https://github.com/hhxpoint/gather/releases/download/v0.3.6/Gather-Setup-0.3.6.exe) | 124,163,301 B（约 118.4 MiB） | NSIS 安装版（推荐），可选安装目录，创建开始菜单/桌面快捷方式 |
+| Windows x64 | [Gather-Portable-0.3.6.exe](https://github.com/hhxpoint/gather/releases/download/v0.3.6/Gather-Portable-0.3.6.exe) | 110,417,707 B（约 105.3 MiB） | 便携版，单文件直接运行 |
+| Linux x86_64 | [Gather-0.3.6-linux-x86_64.AppImage](https://github.com/hhxpoint/gather/releases/download/v0.3.6/Gather-0.3.6-linux-x86_64.AppImage) | 148,923,065 B（约 142.0 MiB） | AppImage；需先 `chmod +x`；图形会话未实测 |
+| Linux amd64 | [Gather-0.3.6-linux-amd64.deb](https://github.com/hhxpoint/gather/releases/download/v0.3.6/Gather-0.3.6-linux-amd64.deb) | 115,611,312 B（约 110.1 MiB） | Debian/Ubuntu 包；图形会话未实测 |
+| 全部 | [SHA256SUMS.txt](https://github.com/hhxpoint/gather/releases/download/v0.3.6/SHA256SUMS.txt) | 377 B | 四个安装包的 SHA-256 官方清单 |
 
 | 文件 | SHA-256 |
 | --- | --- |
-| `Gather-Setup-0.3.5.exe` | `bbb91c3b881ac5c9c365d86e1204dd5f38c63960cafd446673f12bd8214ffbe7` |
-| `Gather-Portable-0.3.5.exe` | `cea3f0e3af2fdc2824cfb035490eff9d8cb240df63ddb189475fd37fa3ae59d6` |
-| `Gather-0.3.5-linux-x86_64.AppImage` | `37ca924dc9337bb84792e2f211e52e9ec4abdb7c7b9f837371f961d6f39ff9ab` |
-| `Gather-0.3.5-linux-amd64.deb` | `e24e4d4931764dfb0dc8b91d28e225d2fd38cc6845cc6c9a337977712f4d871c` |
+| `Gather-Setup-0.3.6.exe` | `ffa91701ecd380c7f33d787015918d9e11c2ffcc023bc33b78de1103e9a66fd6` |
+| `Gather-Portable-0.3.6.exe` | `4128997ef575471da0029436b9ce4172371b13f308f66293a1a4a7bf83add055` |
+| `Gather-0.3.6-linux-x86_64.AppImage` | `aba8ffef991c17e0542e1c496f409ac4336cdb125a3a1f5cc90880d47d340c36` |
+| `Gather-0.3.6-linux-amd64.deb` | `a447db7c9073a6137c95d34dd87481ed105cccea349fc6f0b89c57d4caba306e` |
 
-本机已从该 Release 实下全部四个安装包并通过 SHA-256 三方核验；Gather-Setup-0.3.5.exe 已在本机覆盖安装（版本 0.3.5），安装版隔离冒烟通过：工具栏「全文对照翻译」一键自动分屏并开启对照与同步滚动，拖拽分隔条改变右栏宽度，捏合缩放页宽真实变大，窄分栏下真实鼠标点击主工具栏按钮可正常退出分屏，页面错误为 0，安装与冒烟前后用户数据目录零改动。
+本机已从该 Release 实下全部四个安装包，`sha256sum -c` 全部通过；从 Setup 包解出的程序已用隔离的演示文献库做过冒烟。本次没有做覆盖安装，也没有在 Linux 上实际运行。
 安装包**没有代码签名**：Windows SmartScreen 可能提示「未知发布者」，请确认哈希一致后再选「更多信息 → 仍要运行」。下载后先核对校验值：
 
 ```powershell
@@ -267,7 +267,7 @@ cd apps/desktop
 npx electron-builder --publish never -c.electronDist="<仓库绝对路径>/node_modules/electron/dist" --win nsis
 ```
 
-产物在 `apps/desktop/release/Gather-Setup-<版本>.exe`（本地未签名，当前版本 `0.3.5`）。如果想同时打便携版，把 `--win nsis` 改成 `--win nsis portable`；`nsis` 与 `portable` 不要并发跑同一输出目录（容易触发 `app.asar` EBUSY 锁）。完整上手指南见 [docs/QUICKSTART.md 第 9 节](docs/QUICKSTART.md#9-文献工作台v035-与源码构建)。
+产物在 `apps/desktop/release/Gather-Setup-<版本>.exe`（本地未签名，当前版本 `0.3.6`）。如果想同时打便携版，把 `--win nsis` 改成 `--win nsis portable`；`nsis` 与 `portable` 不要并发跑同一输出目录（容易触发 `app.asar` EBUSY 锁）。完整上手指南见 [docs/QUICKSTART.md 第 9 节](docs/QUICKSTART.md#9-文献工作台v035-与源码构建)。
 
 ### 5. 测试与 CLI
 
@@ -325,7 +325,7 @@ gather/
 │  │  └─ showcase/             本页 0.3.x 高清实拍与深/浅 SVG 横幅
 │  ├─ QUICKSTART.md / VERIFICATION.md / DEBUG_LOG.md / PLAYBOOK.md / ROADMAP.md
 ├─ .github/workflows/          ci.yml（双平台 CI）、pages.yml（项目站部署）、release.yml（仅 v* tag 触发）
-└─ package.json                npm workspaces（version 0.3.5）
+└─ package.json                npm workspaces（version 0.3.6）
 ```
 
 关键取舍记录在 ADR 中：[0001 桌面壳](docs/adr/0001-desktop-shell.md)、[0003 文件安全](docs/adr/0003-file-safety.md)、[0014 PDF 渲染管线](docs/adr/0014-paper-rendering-pipeline.md)、[0015 几何解析](docs/adr/0015-geometric-structure-parsing.md)、[0017 SQLite 内核](docs/adr/0017-sqlite-library-kernel.md)、[0018 多窗口单后端与深链](docs/adr/0018-multi-window-single-backend-deep-links.md)、[0019 阅读器渲染/选区/批注](docs/adr/0019-reader-rendering-selection-annotations.md)、[0020 格式/元数据/翻译/AI](docs/adr/0020-formats-metadata-translation-ai.md)、[0021 设计系统与快捷键](docs/adr/0021-design-system-and-shortcuts.md)。全部 21 篇见 [docs/adr](docs/adr)。
